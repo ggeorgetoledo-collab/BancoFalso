@@ -914,7 +914,10 @@ function actEditar(a){
   const fila = (e, i)=>`<div class="actf"><input type="text" class="aD" placeholder="Ej.: Cuaderno" value="${esc(e.d)}" maxlength="30" aria-label="Compra ${i + 1}"><input type="text" inputmode="numeric" class="aP" placeholder="1990" value="${esc(e.p)}" aria-label="Precio ${i + 1}"><input type="text" inputmode="numeric" class="aS" placeholder="5000" value="${esc(e.s)}" aria-label="Saldo ${i + 1}"><button class="btn" data-x="${i}" aria-label="Quitar compra ${i + 1}">✕</button></div>`;
   const b = sheet(`<h2>${a ? "Editar" : "Nueva"} actividad</h2><label class="l" for="aN">Nombre de la actividad</label><input type="text" id="aN" maxlength="30" value="${esc(ed.nom)}" placeholder="Ej.: Compras en el kiosco">
     <div class="actf acth"><span>Compra</span><span>Precio</span><span>Saldo en cuenta</span><span></span></div><div id="aF"></div>
-    <div class="acts"><button class="btn" id="aMas">+ Agregar compra</button></div>
+    <div class="acts"><button class="btn" id="aMas">+ Agregar compra</button><button class="btn" id="aPeg">Pegar tabla</button></div>
+    <div id="aPZ" hidden><label class="l" for="aPT">Pega aquí la tabla</label><textarea id="aPT" rows="5" placeholder="Compra&#9;Precio&#9;Saldo&#10;Cuaderno&#9;1990&#9;5000&#10;Mochila&#9;12000&#9;8000"></textarea>
+      <span class="hint" style="text-align:left;margin-top:4px">Copia las filas desde Excel, Google Sheets o una tabla de Word, en tres columnas: compra, precio y saldo. También sirve escribir una compra por línea separando con punto y coma: <b>Cuaderno; 1990; 5000</b>. Si la primera fila tiene títulos, se detectan solos.</span>
+      <div class="acts"><button class="btn" id="aPX">Cancelar</button><button class="btn primary" id="aPO">Cargar compras</button></div></div>
     <span class="hint" style="text-align:left">El saldo es lo que tendrá el estudiante en su cuenta justo antes de esa compra. Si es menor que el precio, el estudiante tiene que darse cuenta de que no le alcanza.</span>
     <div class="acts"><button class="btn" id="aX">Cancelar</button><button class="btn primary" id="aOk">Guardar</button></div>`);
   const leer = ()=>{ ed.nom = b.querySelector("#aN").value; ed.ej = Array.from(b.querySelectorAll(".actf:not(.acth)")).map(r=>({d:r.querySelector(".aD").value, p:r.querySelector(".aP").value, s:r.querySelector(".aS").value})); };
@@ -922,6 +925,15 @@ function actEditar(a){
   pintar();
   b.querySelector("#aMas").onclick = ()=>{ leer(); ed.ej.push({d:"", p:"", s:""}); pintar(); const r = b.querySelectorAll(".aD"); r[r.length - 1].focus(); };
   b.querySelector("#aF").onclick = e=>{ const x = e.target.closest("[data-x]"); if(!x) return; leer(); ed.ej.splice(Number(x.dataset.x), 1); if(!ed.ej.length) ed.ej.push({d:"", p:"", s:""}); pintar(); };
+  b.querySelector("#aPeg").onclick = ()=>{ b.querySelector("#aPZ").hidden = false; b.querySelector("#aPT").focus(); };
+  b.querySelector("#aPX").onclick = ()=>{ b.querySelector("#aPZ").hidden = true; b.querySelector("#aPT").value = ""; };
+  b.querySelector("#aPO").onclick = ()=>{
+    const r = actLeerTabla(b.querySelector("#aPT").value);
+    if(!r.filas.length){ toast(r.malas ? "No se reconocieron filas con compra, precio y saldo" : "Pega la tabla primero"); return; }
+    leer(); ed.ej = ed.ej.filter(e=>e.d.trim() || String(e.p).trim() || String(e.s).trim()).concat(r.filas.map(f=>({d:f.d, p:String(f.p), s:String(f.s)})));
+    pintar(); b.querySelector("#aPZ").hidden = true; b.querySelector("#aPT").value = "";
+    toast(`Se cargaron ${r.filas.length} compra${r.filas.length===1 ? "" : "s"}` + (r.malas ? ` · ${r.malas} fila${r.malas===1 ? "" : "s"} sin datos completos` : ""));
+  };
   b.querySelector("#aX").onclick = closeSheet;
   b.querySelector("#aOk").onclick = ()=>{
     leer(); const nom = ed.nom.trim(); if(!nom){ toast("Ponle un nombre a la actividad"); return; }
@@ -937,6 +949,29 @@ function actEditar(a){
     if(i >= 0) D.caja.act[i] = o; else D.caja.act.push(o);
     save(); closeSheet(); cjRender(); toast("Actividad guardada");
   };
+}
+/* lee una tabla pegada (tabulaciones de Excel/Sheets/Word, o punto y coma / barra) con columnas compra, precio y saldo */
+function actLeerTabla(txt){
+  const lineas = String(txt || "").replace(/\r/g, "").split("\n").map(l=>l.trim()).filter(Boolean);
+  const partir = l=>(l.indexOf("\t") >= 0 ? l.split("\t") : l.indexOf(";") >= 0 ? l.split(";") : l.indexOf("|") >= 0 ? l.split("|") : l.split(/\s{2,}|,(?=\s*\$?\s*\d)/)).map(c=>c.trim()).filter((c, i, a)=>c!=="" || i < a.length - 1);
+  const esNum = c=>/^\$?\s*-?[\d.,\s]+$/.test(c) && /\d/.test(c);
+  const num = c=>cjInt(String(c).split(",")[0]);
+  let col = {d:0, p:1, s:2}, filas = [], malas = 0, titulos = false;
+  lineas.forEach((l, i)=>{
+    const c = partir(l);
+    if(i===0 && !c.some(esNum)){
+      const k = c.map(x=>x.toLowerCase());
+      const busca = (re, def)=>{ const j = k.findIndex(x=>re.test(x)); return j >= 0 ? j : def; };
+      titulos = true;
+      col = {d:busca(/compra|producto|art[ií]culo|detalle|item|ítem|nombre|qu[eé]/, 0), p:busca(/precio|valor|costo|monto|total a pagar/, 1), s:busca(/saldo|cuenta|tiene|dinero|disponible/, 2)};
+      return;
+    }
+    let d = c[col.d], p = c[col.p], s = c[col.s];
+    if(!titulos && c.length===3 && esNum(c[0]) && !esNum(c[1])){ d = c[1]; p = c[0]; s = c[2]; }
+    if(!d || esNum(d) || !p || !esNum(p) || s==null || !esNum(s) || num(p) <= 0){ malas++; return; }
+    filas.push({d:d.replace(/^["']|["']$/g, "").slice(0, 30), p:num(p), s:num(s)});
+  });
+  return {filas, malas};
 }
 function actResultados(){
   const r = D.caja.res;
