@@ -190,7 +190,7 @@ function credVista(k) {
 /* ---------- acciones ---------- */
 const ESCRIBE = ["crearAdmin", "activarClaves", "login", "transferir", "cobroCrear", "cobroPagar", "cobroAnular", "giroCrear", "giroAnular",
   "tarjetaVincular", "cambiarClave", "cajaSaldo", "cajaVenta", "cajaGiro", "cajaGiroCodigoOk", "profCrear", "profAbonar", "profRestablecer",
-  "profDesbloquear", "profTarjeta", "profDesactivar", "adminProfesor", "profDescontar", "cajaPin", "actGuardar", "actBorrar", "actResultado", "profClaves", "cajaVentaCredito", "creditoPagarCuota", "creditoPrepagar", "profCreditoConfig", "profCobrarCuotas"];
+  "profDesbloquear", "profTarjeta", "profDesactivar", "adminProfesor", "profDescontar", "cajaPin", "actGuardar", "actBorrar", "actResultado", "profClaves", "profActivar", "cajaVentaCredito", "creditoPagarCuota", "creditoPrepagar", "profCreditoConfig", "profCobrarCuotas"];
 
 const API = {
   estado() { return {hayAdmin: usuarios().some(u => u.rol === "admin")}; },
@@ -430,6 +430,17 @@ const API = {
     const v = clave(q.nueva, N[0], N[1]);
     t[k] = hash(v, t.sal + k); t.fallos = 0; t.bloqueado = ""; escribir("U", CU, t);
     return {};
+  },
+  /* el profesor activa la cuenta de un estudiante creando sus tres claves (pcE = clave de aprobación del estudiante;
+     pc = clave de aprobación del profesor). El código de activación sigue sirviendo para el teléfono del estudiante. */
+  profActivar(q) {
+    const {u, us, prof} = quien(q); if (prof || !esProf(u)) throw err("Solo para profesores."); verificar(u, "pc", q.pc);
+    const t = us.find(x => x.id === String(q.uid) && x.estado === "activo"); if (!t) throw err("Cuenta no encontrada.");
+    if (t.rol !== "estudiante" && u.rol !== "admin") throw err("Solo el administrador puede activar a un profesor.");
+    if (t.pa) throw err("Esa cuenta ya está activada. Para cambiar sus claves usa el botón Claves.");
+    const codigo = t.codigo, disp = t.disp;
+    ponerClaves(t, {pa: q.pa, pt: q.pt, pc: q.pcE}); t.codigo = codigo; t.disp = disp; escribir("U", CU, t);
+    return {nombre: t.nombre};
   },
   /* el profesor abre la cuenta de un estudiante sin cerrar la suya */
   profAbrir(q) {
