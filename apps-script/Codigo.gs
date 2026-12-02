@@ -113,15 +113,22 @@ function mov(tipo, de, a, m, detalle, por) {
 }
 
 /* ---------- sesiones ---------- */
-function sesionNueva(uid) { const t = Utilities.getUuid(); CacheService.getScriptCache().put("s_" + t, uid, 21600); return t; }
+/* una sesión puede ser del propio usuario, o de un estudiante abierta por un profesor ("uid|idProfesor") */
+function sesionNueva(uid, profId) { const t = Utilities.getUuid(); CacheService.getScriptCache().put("s_" + t, uid + (profId ? "|" + profId : ""), 21600); return t; }
+let QUIEN = {prof: null};
 function quien(q) {
-  const uid = q.s && CacheService.getScriptCache().get("s_" + q.s);
-  if (!uid) throw err("Tu sesión terminó. Vuelve a entrar.", {sesion: true});
+  const raw = q.s && CacheService.getScriptCache().get("s_" + q.s);
+  if (!raw) throw err("Tu sesión terminó. Vuelve a entrar.", {sesion: true});
+  const [uid, pid] = String(raw).split("|");
   const us = usuarios(), u = us.find(x => x.id === uid);
+  QUIEN = {prof: pid ? us.find(x => x.id === pid && x.estado === "activo" && esProf(x)) || null : null};
+  if (pid && !QUIEN.prof) throw err("La sesión del profesor terminó.", {sesion: true});
   if (!u || u.estado !== "activo") throw err("Esta cuenta no está disponible.", {sesion: true});
   if (bloq(u)) throw err("Cuenta bloqueada. Pide a un profesor que la desbloquee.", {sesion: true, bloqueada: true});
-  return {u, us};
+  return {u, us, prof: QUIEN.prof};
 }
+/* operaciones del titular: las aprueba su clave de 6 dígitos, o la del profesor si él abrió la cuenta */
+function verificarAprob(u, q) { verificar(QUIEN.prof || u, "pc", q.pc); }
 function verificar(u, k, v) {
   if (bloq(u)) throw err("Cuenta bloqueada. Pide a un profesor que la desbloquee.", {bloqueada: true});
   if (u[k] && hash(String(v || ""), u.sal + k) === u[k]) {
@@ -238,7 +245,7 @@ const API = {
   },
 
   transferir(q) {
-    const {u, us} = quien(q); verificar(u, "pc", q.pc);
+    const {u, us} = quien(q); verificarAprob(u, q);
     const d = us.find(x => x.id === String(q.dest) && x.estado === "activo");
     if (!d || d.id === u.id) throw err("Elige otra cuenta como destinatario.");
     const m = monto(q.m); if (u.saldo < m) throw err("Saldo insuficiente.");
@@ -261,7 +268,7 @@ const API = {
     return {vendedor: v ? v.nombre : "?", m: c.monto, detalle: c.detalle};
   },
   cobroPagar(q) {
-    const {u, us} = quien(q); verificar(u, "pc", q.pc);
+    const {u, us} = quien(q); verificarAprob(u, q);
     const c = codigos().find(x => x.codigo === String(q.codigo) && x.tipo === "cobro" && x.estado === "pendiente");
     if (!c || vencido(c)) throw err("Código de cobro no válido o vencido.");
     if (c.usuarioId === u.id) throw err("No puedes pagarte a ti mismo.");
@@ -285,7 +292,7 @@ const API = {
   },
 
   giroCrear(q) {
-    const {u} = quien(q); verificar(u, "pc", q.pc);
+    const {u} = quien(q); verificarAprob(u, q);
     const m = monto(q.m), cs = codigos();
     const reservado = cs.filter(c => c.usuarioId === u.id && c.tipo === "giro" && c.estado === "pendiente" && !vencido(c)).reduce((s, c) => s + c.monto, 0);
     if (u.saldo - reservado < m) throw err("Saldo insuficiente para ese giro.");
@@ -296,7 +303,7 @@ const API = {
   giroAnular(q) { return API.cobroAnular(q); },
 
   tarjetaVincular(q) {
-    const {u, us} = quien(q); verificar(u, "pc", q.pc);
+    const {u, us} = quien(q); verificarAprob(u, q);
     const tag = String(q.tag || ""); if (!tag) throw err("No se leyó la tarjeta.");
     us.filter(x => x.tarjeta === tag && x.id !== u.id).forEach(x => { x.tarjeta = ""; escribir("U", CU, x); });
     u.tarjeta = tag; escribir("U", CU, u);
@@ -424,6 +431,16 @@ const API = {
     t[k] = hash(v, t.sal + k); t.fallos = 0; t.bloqueado = ""; escribir("U", CU, t);
     return {};
   },
+  /* el profesor abre la cuenta de un estudiante sin cerrar la suya */
+  profAbrir(q) {
+    const {u, us, prof} = quien(q); if (prof) throw err("Vuelve primero a tu propia cuenta.");
+    if (!esProf(u)) throw err("Solo para profesores.");
+    const t = us.find(x => x.id === String(q.uid) && x.estado === "activo"); if (!t) throw err("Cuenta no encontrada.");
+    if (t.id === u.id) return {sesion: q.s, perfil: perfil(u)};
+    if (t.rol !== "estudiante" && u.rol !== "admin") throw err("Solo puedes abrir cuentas de estudiantes.");
+    if (bloq(t)) throw err("Esa cuenta está bloqueada: desbloquéala primero en Profesor.");
+    return {sesion: sesionNueva(t.id, u.id), perfil: perfil(t)};
+  },
   profDesbloquear(q) {
     const {u, us} = quien(q); if (!esProf(u)) throw err("Solo para profesores.");
     const t = us.find(x => x.id === String(q.uid)); if (!t) throw err("Cuenta no encontrada.");
@@ -469,14 +486,14 @@ const API = {
     return {aprobada: true, aut, nombre: t.nombre, n, cuota, tasa};
   },
   creditoPagarCuota(q) {
-    const {u} = quien(q); verificar(u, "pc", q.pc);
+    const {u} = quien(q); verificarAprob(u, q);
     const k = creditos().find(x => x.id === String(q.id) && x.usuarioId === u.id && x.estado === "vigente"); if (!k) throw err("Crédito no encontrado o ya pagado.");
     const c = proximaCuota(k); if (u.saldo < c.monto) throw err("Saldo insuficiente para pagar la cuota.");
     const pagado = pagarCuota(k, u, u);
     return {saldo: u.saldo, pagado, estado: k.estado};
   },
   creditoPrepagar(q) {
-    const {u} = quien(q); verificar(u, "pc", q.pc);
+    const {u} = quien(q); verificarAprob(u, q);
     const k = creditos().find(x => x.id === String(q.id) && x.usuarioId === u.id && x.estado === "vigente"); if (!k) throw err("Crédito no encontrado o ya pagado.");
     const total = k.saldoCapital; if (u.saldo < total) throw err("Saldo insuficiente para pagar toda la deuda.");
     u.saldo -= total; k.pagadoTotal += total; k.saldoCapital = 0; k.estado = "pagado"; k.atrasadas = 0; escribir("U", CU, u); escribir("K", CK, k);

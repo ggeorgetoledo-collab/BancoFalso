@@ -422,6 +422,9 @@ input[type=text]:focus,textarea:focus{border-color:var(--bk)!important;outline:0
 .bk-sec{font-family:var(--body);font-size:15px;font-weight:700;color:var(--mu);margin:0 4px 8px}
 .bk-help summary{font-family:var(--body)}
 .actf input[type=text]{background:var(--cardb)!important}
+.bk-cuenta{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--cardb);border-radius:14px;padding:10px 12px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.05)}
+.bk-cuenta small{display:block;color:var(--mu);font-size:12px}.bk-cuenta b{font-size:15px}.bk-cuenta .btn{min-height:38px;padding:0 14px;font-size:14px}
+.bk-cuenta.ajena{background:#fff4d6;color:#3a2e05}.bk-cuenta.ajena small{color:#6b5a1d}
 </style>
 </head>
 <body>
@@ -486,9 +489,11 @@ const LKEY = "bancoestafo.cfg";
 let L = {}; try{ L = JSON.parse(localStorage.getItem(LKEY)) || {}; }catch(e){ L = {}; }
 const guardarL = ()=>{ try{ localStorage.setItem(LKEY, JSON.stringify(L)); }catch(e){} };
 const urlApi = ()=>API_URL || L.url || "";
-let SES = null;
+let SES = null, SESP = null;   /* SES: cuenta abierta; SESP: sesión propia del profesor (si lo es) */
 const ST = {tab:"app", v:"home", yo:null, dir:null, prof:null, cobro:null, pago:null, dest:null, m:"", g:"", comp:null, poll:null, filtro:"", curso:"", oculto:0};
-const esProfe = ()=>ST.yo && (ST.yo.perfil.rol==="profesor" || ST.yo.perfil.rol==="admin");
+const esProfe = ()=>!!SESP;
+const cuentaEsProfe = ()=>ST.yo && (ST.yo.perfil.rol==="profesor" || ST.yo.perfil.rol==="admin");
+const ajena = ()=>!!(SESP && SES && SES!==SESP);
 
 /* ---------- conexión con el servidor ---------- */
 let ocupado = 0;
@@ -497,14 +502,16 @@ async function api(a, d){
   ocupado++; $("#busy").hidden = false;
   try{
     let r;
-    try{ r = await fetch(u, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(Object.assign({}, d || {}, {a, s:SES}))}); }
+    const sesU = (/^(prof|admin)/.test(a) || a==="actGuardar" || a==="actBorrar") && SESP ? SESP : SES;
+    try{ r = await fetch(u, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(Object.assign({}, d || {}, {a, s:sesU}))}); }
     catch(e){ throw Object.assign(new Error("Sin conexión con el banco. Revisa que tengas internet."), {red:true}); }
     let j; try{ j = await r.json(); }catch(e){ throw Object.assign(new Error("El banco respondió algo inesperado. Revisa la dirección del servidor."), {red:true}); }
-    if(!j.ok){ const e = Object.assign(new Error(j.error || "Error"), j); if(j.sesion){ SES = null; } if(j.desvinculado){ L.uid = L.disp = null; guardarL(); } throw e; }
+    if(!j.ok){ const e = Object.assign(new Error(j.error || "Error"), j, {ses:sesU}); if(j.sesion){ if(sesU===SESP || !SESP){ SES = SESP = null; } else SES = SESP; } if(j.desvinculado){ L.uid = L.disp = null; guardarL(); } throw e; }
     return j;
   }finally{ if(--ocupado <= 0){ ocupado = 0; $("#busy").hidden = true; } }
 }
 function fallo(e){
+  if(e && e.sesion && SESP && e.ses && e.ses!==SESP){ closeSheet(); pararPoll(); toast("Se cerró la cuenta del estudiante"); abrirCuenta(ST.yoP.id); return; }
   if(e && (e.sesion || e.desvinculado)){ closeSheet(); pararPoll(); if(e.bloqueada) cjAviso("Cuenta bloqueada", esc(e.message)); else toast(e.message); render(); return; }
   toast(e && e.message ? e.message : "Error");
 }
@@ -549,7 +556,7 @@ function aprobar(desc, fn){
   cjPad({t:"Aprueba con tu clave", s:`${desc}. Ingresa tu clave de aprobación de 6 dígitos.`, n:6, ok:async v=>{
     try{ await fn(v); }catch(e){ if(e.bloqueada || e.sesion){ fallo(e); return; } return e.message; } }});
 }
-function entrarCon(j){ L.uid = j.uid || L.uid; if(j.disp) L.disp = j.disp; L.nombre = j.perfil.nombre; guardarL(); SES = j.sesion; ST.yo = {perfil:j.perfil, movs:[], codigos:[]}; ST.dir = null; ST.prof = null; ST.tab = "app"; ST.v = "home"; }
+function entrarCon(j){ L.uid = j.uid || L.uid; if(j.disp) L.disp = j.disp; L.nombre = j.perfil.nombre; guardarL(); SES = j.sesion; SESP = (j.perfil.rol==="profesor" || j.perfil.rol==="admin") ? j.sesion : null; ST.yoP = j.perfil; ST.yo = {perfil:j.perfil, movs:[], codigos:[]}; ST.dir = null; ST.prof = null; ST.tab = "app"; ST.v = "home"; }
 
 /* ---------- lector NFC ---------- */
 const CJN = {cb:null, ac:null, h:null,
@@ -616,7 +623,7 @@ function movRow(m){
 }
 function vHome(){
   const y = ST.yo, p = y.perfil;
-  return `<div class="bk-hola"><div><small>Hola,</small><b>${esc(p.nombre)}</b></div><button class="btn" data-v="salir">Salir</button></div>
+  return `<div class="bk-hola"><div><small>${ajena() ? "Cuenta de" : "Hola,"}</small><b>${esc(p.nombre)}</b></div><button class="btn" data-v="salir">${ajena() ? "Mi cuenta" : "Salir"}</button></div>
     <div class="saldo"><div class="saldo-top"><span>Cuenta vista · ${esc(p.curso)}</span><button data-v="refrescar" aria-label="Actualizar saldo">↻</button></div>
       <small>Saldo disponible</small><div class="monto">${clp(p.saldo)}</div><small>${p.tarjeta ? "Tarjeta vinculada" : "Sin tarjeta vinculada"}</small></div>
     <div class="bk-grid"><button class="btn" data-v="transf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h13l-3-3M19 15H6l3 3"/></svg>Transferir</button><button class="btn" data-v="cobrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v10H4z"/><path d="M8 12h.01M16 12h.01"/><circle cx="12" cy="12" r="2.2"/></svg>Cobrar</button><button class="btn" data-v="pagar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5M8 17h3"/></svg>Pagar con código</button><button class="btn" data-v="giro"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M12 9v6M9.5 11.5 12 9l2.5 2.5"/></svg>Giro sin tarjeta</button><button class="btn" data-v="cred"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg>Crédito</button><button class="btn" data-v="tarj"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8a6 6 0 0 1 0 8M10.5 6a9 9 0 0 1 0 12M14 4a12 12 0 0 1 0 16"/></svg>Mi tarjeta</button><button class="btn" data-v="seg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Seguridad</button></div>
@@ -694,7 +701,7 @@ function vProf(){
       ${lista.length && c ? `<div class="acts" style="margin:0 0 8px"><button class="btn" data-v="pCodigos">Ver códigos de activación de ${esc(c)}</button></div>` : ""}
       ${lista.length ? lista.map(x=>`<div class="cjr"><span><b style="color:var(--text)">${esc(x.nombre)}${x.rol!=="estudiante" ? ` <small style="display:inline">(${x.rol==="admin" ? "administrador" : "profesor"})</small>` : ""}</b>
         <small>${esc(x.curso)} · ${x.bloqueado ? "<b class='cjneg'>bloqueada</b>" : x.activada ? "activada" : "código: <b style='font-family:var(--pix);letter-spacing:.08em;color:var(--text)'>" + esc(x.codigo) + "</b>"}${x.tarjeta ? " · tarjeta" : ""}</small></span><b>${clp(x.saldo)}</b></div>
-        <div class="cjpay cjsm" style="margin:2px 0 12px"><button class="btn" data-v="pAbonar1" data-id="${esc(x.id)}">Abonar</button><button class="btn" data-v="pDescontar" data-id="${esc(x.id)}">Descontar</button><button class="btn" data-v="pTarjeta" data-id="${esc(x.id)}">Tarjeta</button>${x.activada && (x.rol==="estudiante" || P.soyAdmin) && x.rol!=="admin" ? `<button class="btn" data-v="pClaves" data-id="${esc(x.id)}">Claves</button>` : ""}${x.bloqueado ? `<button class="btn" data-v="pDesbloq" data-id="${esc(x.id)}">Desbloquear</button>` : ""}${x.rol!=="admin" ? `<button class="btn" data-v="pRestab" data-id="${esc(x.id)}">Nuevo código</button><button class="btn danger" data-v="pQuitar" data-id="${esc(x.id)}">Quitar</button>` : ""}</div>`).join("") : `<div class="empty">No hay cuentas.</div>`}</div>
+        <div class="cjpay cjsm" style="margin:2px 0 12px">${x.rol==="estudiante" && !x.bloqueado ? `<button class="btn primary" data-v="pAbrir" data-id="${esc(x.id)}">Abrir cuenta</button>` : ""}<button class="btn" data-v="pAbonar1" data-id="${esc(x.id)}">Abonar</button><button class="btn" data-v="pDescontar" data-id="${esc(x.id)}">Descontar</button><button class="btn" data-v="pTarjeta" data-id="${esc(x.id)}">Tarjeta</button>${x.activada && (x.rol==="estudiante" || P.soyAdmin) && x.rol!=="admin" ? `<button class="btn" data-v="pClaves" data-id="${esc(x.id)}">Claves</button>` : ""}${x.bloqueado ? `<button class="btn" data-v="pDesbloq" data-id="${esc(x.id)}">Desbloquear</button>` : ""}${x.rol!=="admin" ? `<button class="btn" data-v="pRestab" data-id="${esc(x.id)}">Nuevo código</button><button class="btn danger" data-v="pQuitar" data-id="${esc(x.id)}">Quitar</button>` : ""}</div>`).join("") : `<div class="empty">No hay cuentas.</div>`}</div>
     <div class="card"><h2>Últimos movimientos del banco</h2>${P.movs.length ? P.movs.slice(0, 60).map(m=>`<div class="cjr"><span><b style="color:var(--text)">${esc(m.tipo)}</b><small>${esc(m.de || "Banco")} → ${esc(m.a || "Efectivo")}${m.detalle ? " · " + esc(m.detalle) : ""} · ${fechaHora(m.t)}</small></span><b>${clp(m.m)}</b></div>`).join("") : `<div class="empty">Aún no hay movimientos.</div>`}</div>`;
 }
 const pUser = id=>ST.prof && ST.prof.lista.find(x=>x.id===id);
@@ -832,7 +839,7 @@ function posKey(k){
     case "menu":
       if(k==="4"){ T.vch = null; T.st = "actsel"; cargarActs(()=>{ if(T.st==="actsel" && posVisible()) posRender(); }); break; }
       if(k==="1"){ T.op = "venta"; T.cred = false; T.monto = 0; T.vch = null; T.st = "monto"; }
-      else if(k==="2"){ T.vch = null; if(!esProfe()){ posMsg(["GIRO", "SOLO PROFESORES", "pos-no", "LOS GIROS SE HACEN EN LA CAJA DE UN PROFESOR"], "menu"); return; } T.st = "giromodo"; }
+      else if(k==="2"){ T.vch = null; if(!cuentaEsProfe()){ posMsg(["GIRO", "SOLO PROFESORES", "pos-no", "LOS GIROS SE HACEN EN LA CAJA DE UN PROFESOR"], "menu"); return; } T.st = "giromodo"; }
       else if(k==="3"){ T.op = "saldo"; T.cred = false; T.monto = 0; T.vch = null; posEsperar(); return; }
       else if(k==="*"){ L.prac = !L.prac; guardarL(); }
       else return; break;
@@ -1185,7 +1192,7 @@ function render(){
   $("#posFS").hidden = true;
   if(ST.tab==="prof"){ $("#cjBody").innerHTML = vProf(); return; }
   const V = {cred:vCred, home:vHome, cobrar:vCobrar, pagar:vPagar, transf:vTransf, giro:vGiro, tarj:vTarj, seg:vSeg, comp:vComp};
-  $("#cjBody").innerHTML = (V[ST.v] || vHome)();
+  $("#cjBody").innerHTML = (SESP ? `<div class="bk-cuenta${ajena() ? " ajena" : ""}"><div><small>Cuenta abierta</small><b>${esc(ST.yo.perfil.nombre)}${ajena() ? ` · ${esc(ST.yo.perfil.curso)}` : " (tú)"}</b></div><button class="btn" data-v="cuentaElegir">Cambiar</button></div>` : "") + (V[ST.v] || vHome)();
 }
 function irA(v){ ST.v = v; if(v==="home"){ ST.m = ST.g = ST.filtro = ""; ST.dest = null; ST.pago = null; if(ST.cobro && ST.cobro.estado!=="pendiente") ST.cobro = null; } render(); }
 function cambiarClave(k){
@@ -1195,6 +1202,28 @@ function cambiarClave(k){
       try{ await api("cambiarClave", {k, actual:act, nueva}); closeSheet(); toast(N[1] + " cambiada"); }
       catch(e){ if(e.bloqueada || e.sesion){ fallo(e); return; } closeSheet(); cjAviso("No se cambió", esc(e.message)); }
     }, w=>w===act ? "Debe ser distinta de la actual." : undefined); }});
+}
+
+/* ---------- profesor: abrir cuentas de estudiantes sin cerrar la propia ---------- */
+async function abrirCuenta(uid){
+  CJN.stop(); pararPoll(); ST.cobro = null; ST.pago = null; ST.v = "home";
+  if(!SESP) return;
+  if(uid===ST.yoP.id){ SES = SESP; ST.yo = {perfil:ST.yoP, movs:[], codigos:[]}; render(); refrescarYo(); return; }
+  try{ const j = await api("profAbrir", {uid}); SES = j.sesion; ST.yo = {perfil:j.perfil, movs:[], codigos:[]}; render(); refrescarYo(); toast("Cuenta de " + j.perfil.nombre); }
+  catch(e){ fallo(e); }
+}
+function elegirCuenta(){
+  const pintar = f=>{ f = f.trim().toLowerCase();
+    const lista = (ST.dir || []).filter(x=>x.rol==="estudiante" && (!f || (x.nombre + " " + x.curso).toLowerCase().indexOf(f) >= 0)).slice(0, 60);
+    return `<button class="btn${!ajena() ? " on" : ""}" data-id="${esc(ST.yoP.id)}">Mi cuenta<small style="display:block;font-weight:400;font-size:11px">${esc(ST.yoP.nombre)}</small></button>` +
+      lista.map(x=>`<button class="btn${SES!==SESP && ST.yo.perfil.id===x.id ? " on" : ""}" data-id="${esc(x.id)}">${esc(x.nombre)}<small style="display:block;font-weight:400;font-size:11px">${esc(x.curso)}</small></button>`).join(""); };
+  const b = sheet(`<h2>¿Qué cuenta quieres abrir?</h2><p class="muted">Tu sesión de profesor sigue abierta. En la cuenta de un estudiante, las operaciones se aprueban con tu clave de 6 dígitos.</p>
+    <input type="text" id="ecF" placeholder="Busca por nombre o curso" autocomplete="off"><div class="cjpay cjsm" id="ecL" style="max-height:48vh;overflow:auto">${ST.dir ? pintar("") : `<div class="empty">Cargando…</div>`}</div><div class="acts"><button class="btn" id="ecX">Cancelar</button></div>`);
+  const L2 = b.querySelector("#ecL");
+  b.querySelector("#ecF").oninput = e=>{ L2.innerHTML = pintar(e.target.value); };
+  b.querySelector("#ecX").onclick = closeSheet;
+  L2.onclick = e=>{ const k = e.target.closest("[data-id]"); if(!k) return; closeSheet(); ST.tab = "app"; abrirCuenta(k.dataset.id); };
+  if(!ST.dir) cargarDir(()=>{ if(b.querySelector("#ecL")) L2.innerHTML = pintar(b.querySelector("#ecF").value); });
 }
 
 /* ---------- eventos ---------- */
@@ -1234,7 +1263,7 @@ async function clicV(b){
         catch(e){ if(e.desvinculado){ closeSheet(); render(); cjAviso("Teléfono desvinculado", esc(e.message)); return; } if(e.bloqueada){ closeSheet(); cjAviso("Cuenta bloqueada", esc(e.message)); return; } return e.message; } }}); return;
     case "desvincular": { const b2 = sheet(`<h2>¿Usar otra cuenta?</h2><p class="muted">Este teléfono dejará de estar vinculado a la cuenta de ${esc(L.nombre || "")}. Para volver a usarla aquí se necesitará un código nuevo del profesor.</p><div class="acts"><button class="btn" id="dvN">Cancelar</button><button class="btn danger" id="dvO">Desvincular</button></div>`);
       b2.querySelector("#dvN").onclick = closeSheet; b2.querySelector("#dvO").onclick = ()=>{ L.uid = L.disp = L.nombre = null; guardarL(); closeSheet(); render(); }; return; }
-    case "salir": SES = null; ST.yo = null; pararPoll(); render(); return;
+    case "salir": if(ajena()){ abrirCuenta(ST.yoP.id); return; } SES = SESP = null; ST.yo = null; pararPoll(); render(); return;
     case "refrescar": refrescarYo(); return;
     case "home": pararPoll(); irA("home"); refrescarYo(); return;
     case "cobrar": irA("cobrar"); return;
@@ -1342,6 +1371,8 @@ async function clicV(b){
           aprobar(`Cambiar la ${N[1]} de ${esc(u1.nombre)}`, async pc=>{ await api("profClaves", {uid:id, k:kk, nueva, pc}); closeSheet(); toast(`${N[1][0].toUpperCase() + N[1].slice(1)} de ${u1.nombre} cambiada`); cargarProf(); }); });
       };
       return; }
+    case "cuentaElegir": elegirCuenta(); return;
+    case "pAbrir": ST.tab = "app"; abrirCuenta(id); return;
     case "pDesbloq": try{ await api("profDesbloquear", {uid:id}); toast("Cuenta desbloqueada"); cargarProf(); }catch(e){ fallo(e); } return;
     case "pRestab": case "pQuitar": { const u1 = pUser(id), q = v==="pQuitar";
       const b2 = sheet(`<h2>${q ? "¿Quitar" : "¿Nuevo código para"} ${esc(u1.nombre)}?</h2><p class="muted">${q ? "La cuenta deja de estar disponible. Sus movimientos quedan en la planilla." : "Se borran sus claves, se desvincula su teléfono y se desbloquea la cuenta. Con el código nuevo activa la app otra vez (por ejemplo, si cambió de teléfono u olvidó sus claves). Su saldo se mantiene."}</p>
@@ -1374,7 +1405,7 @@ $("#cjBody").addEventListener("keydown", e=>{ if(e.key!=="Enter") return; const 
 /* si la app queda en segundo plano más de 5 minutos, se vuelve a pedir la clave */
 document.addEventListener("visibilitychange", ()=>{
   if(document.visibilityState==="hidden"){ ST.oculto = Date.now(); CJN.stop(); }
-  else if(SES && ST.oculto && Date.now() - ST.oculto > 300000){ SES = null; ST.yo = null; pararPoll(); closeSheet(); render(); toast("Por seguridad, vuelve a entrar con tu clave"); }
+  else if(SES && ST.oculto && Date.now() - ST.oculto > 300000){ SES = SESP = null; ST.yo = null; pararPoll(); closeSheet(); render(); toast("Por seguridad, vuelve a entrar con tu clave"); }
 });
 if(urlApi() && !L.uid) api("estado").then(j=>{ L.hayAdmin = j.hayAdmin; guardarL(); render(); }).catch(()=>{});
 render();
