@@ -449,7 +449,7 @@ async function api(a, d){
   }finally{ if(--ocupado <= 0){ ocupado = 0; $("#busy").hidden = true; } }
 }
 function fallo(e){
-  if(e && (e.sesion || e.desvinculado)){ closeSheet(); pararPoll(); if(e.bloqueada) cjAviso("Cuenta bloqueada", esc(e.message)); else toast(e.message); render(); return; }
+  if(e && (e.sesion || e.desvinculado)){ closeSheet(); pararPoll(); if(ST.atiende && e.sesion && !e.desvinculado){ const a = ST.atiende; ST.atiende = null; SES = a.ses; ST.yo = a.yo; ST.tab = "prof"; toast("La sesión del estudiante terminó"); render(); cargarProf(); return; } if(e.bloqueada) cjAviso("Cuenta bloqueada", esc(e.message)); else toast(e.message); render(); return; }
   toast(e && e.message ? e.message : "Error");
 }
 
@@ -637,7 +637,7 @@ function vProf(){
       ${lista.length && c ? `<div class="acts" style="margin:0 0 8px"><button class="btn" data-v="pCodigos">Ver códigos de activación de ${esc(c)}</button></div>` : ""}
       ${lista.length ? lista.map(x=>`<div class="cjr"><span><b style="color:var(--text)">${esc(x.nombre)}${x.rol!=="estudiante" ? ` <small style="display:inline">(${x.rol==="admin" ? "administrador" : "profesor"})</small>` : ""}</b>
         <small>${esc(x.curso)} · ${x.bloqueado ? "<b class='cjneg'>bloqueada</b>" : x.activada ? "activada" : "código: <b style='font-family:var(--pix);letter-spacing:.08em;color:var(--text)'>" + esc(x.codigo) + "</b>"}${x.tarjeta ? " · tarjeta" : ""}</small></span><b>${clp(x.saldo)}</b></div>
-        <div class="cjpay cjsm" style="margin:2px 0 12px"><button class="btn" data-v="pAbonar1" data-id="${esc(x.id)}">Abonar</button><button class="btn" data-v="pDescontar" data-id="${esc(x.id)}">Descontar</button><button class="btn" data-v="pTarjeta" data-id="${esc(x.id)}">Tarjeta</button>${x.bloqueado ? `<button class="btn" data-v="pDesbloq" data-id="${esc(x.id)}">Desbloquear</button>` : ""}${x.rol!=="admin" ? `<button class="btn" data-v="pRestab" data-id="${esc(x.id)}">Nuevo código</button><button class="btn danger" data-v="pQuitar" data-id="${esc(x.id)}">Quitar</button>` : ""}</div>`).join("") : `<div class="empty">No hay cuentas.</div>`}</div>
+        <div class="cjpay cjsm" style="margin:2px 0 12px">${x.rol==="estudiante" ? `<button class="btn" data-v="pAtender" data-id="${esc(x.id)}">Atender</button>` : ""}<button class="btn" data-v="pAbonar1" data-id="${esc(x.id)}">Abonar</button><button class="btn" data-v="pDescontar" data-id="${esc(x.id)}">Descontar</button><button class="btn" data-v="pTarjeta" data-id="${esc(x.id)}">Tarjeta</button>${x.bloqueado ? `<button class="btn" data-v="pDesbloq" data-id="${esc(x.id)}">Desbloquear</button>` : ""}${x.rol!=="admin" ? `<button class="btn" data-v="pRestab" data-id="${esc(x.id)}">Nuevo código</button><button class="btn danger" data-v="pQuitar" data-id="${esc(x.id)}">Quitar</button>` : ""}</div>`).join("") : `<div class="empty">No hay cuentas.</div>`}</div>
     <div class="card"><h2>Últimos movimientos del banco</h2>${P.movs.length ? P.movs.slice(0, 60).map(m=>`<div class="cjr"><span><b style="color:var(--text)">${esc(m.tipo)}</b><small>${esc(m.de || "Banco")} → ${esc(m.a || "Efectivo")}${m.detalle ? " · " + esc(m.detalle) : ""} · ${fechaHora(m.t)}</small></span><b>${clp(m.m)}</b></div>`).join("") : `<div class="empty">Aún no hay movimientos.</div>`}</div>`;
 }
 const pUser = id=>ST.prof && ST.prof.lista.find(x=>x.id===id);
@@ -1027,7 +1027,7 @@ function render(){
   $("#posFS").hidden = true;
   if(ST.tab==="prof"){ $("#cjBody").innerHTML = vProf(); return; }
   const V = {home:vHome, cobrar:vCobrar, pagar:vPagar, transf:vTransf, giro:vGiro, tarj:vTarj, seg:vSeg, comp:vComp};
-  $("#cjBody").innerHTML = (V[ST.v] || vHome)();
+  $("#cjBody").innerHTML = (ST.atiende ? `<div class="card cjc" style="border-color:var(--accent)"><b>Atendiendo a ${esc(ST.yo.perfil.nombre)}</b><p class="tnote" style="margin:4px 0 0">Estás en la cuenta del estudiante desde el teléfono de ${esc(ST.atiende.yo.perfil.nombre)}.</p><div class="acts"><button class="btn primary" data-v="volverProf">Terminar y volver a mi cuenta</button></div></div>` : "") + (V[ST.v] || vHome)();
 }
 function irA(v){ ST.v = v; if(v==="home"){ ST.m = ST.g = ST.filtro = ""; ST.dest = null; ST.pago = null; if(ST.cobro && ST.cobro.estado!=="pendiente") ST.cobro = null; } render(); }
 function cambiarClave(k){
@@ -1075,7 +1075,7 @@ async function clicV(b){
         catch(e){ if(e.desvinculado){ closeSheet(); render(); cjAviso("Teléfono desvinculado", esc(e.message)); return; } if(e.bloqueada){ closeSheet(); cjAviso("Cuenta bloqueada", esc(e.message)); return; } return e.message; } }}); return;
     case "desvincular": { const b2 = sheet(`<h2>¿Usar otra cuenta?</h2><p class="muted">Este teléfono dejará de estar vinculado a la cuenta de ${esc(L.nombre || "")}. Para volver a usarla aquí se necesitará un código nuevo del profesor.</p><div class="acts"><button class="btn" id="dvN">Cancelar</button><button class="btn danger" id="dvO">Desvincular</button></div>`);
       b2.querySelector("#dvN").onclick = closeSheet; b2.querySelector("#dvO").onclick = ()=>{ L.uid = L.disp = L.nombre = null; guardarL(); closeSheet(); render(); }; return; }
-    case "salir": SES = null; ST.yo = null; pararPoll(); render(); return;
+    case "salir": if(ST.atiende){ b.dataset.v = "volverProf"; return clicV(b); } SES = null; ST.yo = null; pararPoll(); render(); return;
     case "refrescar": refrescarYo(); return;
     case "home": pararPoll(); irA("home"); refrescarYo(); return;
     case "cobrar": irA("cobrar"); return;
@@ -1141,6 +1141,17 @@ async function clicV(b){
         aprobar(`Agregar a ${esc(nombre)} como profesor`, async pc=>{ const j = await api("adminProfesor", {nombre, pc}); cargarProf(); listaCodigos("Profesor agregado", [{nombre:j.nombre, curso:"Profesores", codigo:j.codigo}]); }); };
       return; }
     case "pTarjeta": { const u1 = pUser(id); leerTarjeta(`Tarjeta de ${esc(u1.nombre)}`, async tag=>{ try{ await api("profTarjeta", {uid:id, tag}); CJN.stop(); closeSheet(); toast("Tarjeta vinculada a " + u1.nombre); cargarProf(); }catch(e){ closeSheet(); fallo(e); } }); return; }
+    case "pAtender": { const u1 = pUser(id);
+      const atender = j=>{ ST.atiende = {ses:SES, yo:ST.yo}; SES = j.sesion; ST.yo = {perfil:j.perfil, movs:[], codigos:[]}; ST.dir = null; ST.tab = "app"; ST.v = "home"; pararPoll(); render(); refrescarYo(); toast("Atendiendo a " + j.perfil.nombre); };
+      if(!u1.activada){
+        claves3(`Claves de ${esc(u1.nombre)}`, async k=>{ try{ const j = await api("profAtender", Object.assign({uid:id}, k)); closeSheet(); atender(j); }
+          catch(e){ closeSheet(); fallo(e); } });
+        return; }
+      cjPad({t:`Atender a ${esc(u1.nombre)}`, s:`Pásale el teléfono a ${esc(u1.nombre)} para que escriba su clave de acceso de 4 dígitos.`, n:4, ok:async pa=>{
+        try{ const j = await api("profAtender", {uid:id, pa}); closeSheet(); atender(j); }
+        catch(e){ if(e.sesion){ fallo(e); return; } if(e.bloqueada){ closeSheet(); cjAviso("Cuenta bloqueada", esc(e.message)); cargarProf(); return; } return e.message; } }});
+      return; }
+    case "volverProf": { const a = ST.atiende; if(!a) return; ST.atiende = null; SES = a.ses; ST.yo = a.yo; ST.dir = null; ST.tab = "prof"; ST.v = "home"; pararPoll(); CJN.stop(); render(); cargarProf(); refrescarYo(()=>{}); return; }
     case "pDescontar": { const u1 = pUser(id);
       const b2 = sheet(`<h2>Descontar a ${esc(u1.nombre)}</h2><p class="muted">Saldo actual: <b>${clp(u1.saldo)}</b>. El dinero descontado sale del banco.</p>
         <label class="l" for="dsM">Monto</label><input type="text" inputmode="numeric" id="dsM" autocomplete="off">
@@ -1191,7 +1202,7 @@ $("#cjBody").addEventListener("keydown", e=>{ if(e.key!=="Enter") return; const 
 /* si la app queda en segundo plano más de 5 minutos, se vuelve a pedir la clave */
 document.addEventListener("visibilitychange", ()=>{
   if(document.visibilityState==="hidden"){ ST.oculto = Date.now(); CJN.stop(); }
-  else if(SES && ST.oculto && Date.now() - ST.oculto > 300000){ SES = null; ST.yo = null; pararPoll(); closeSheet(); render(); toast("Por seguridad, vuelve a entrar con tu clave"); }
+  else if(SES && ST.oculto && Date.now() - ST.oculto > 300000){ SES = null; ST.yo = null; ST.atiende = null; pararPoll(); closeSheet(); render(); toast("Por seguridad, vuelve a entrar con tu clave"); }
 });
 if(urlApi() && !L.uid) api("estado").then(j=>{ L.hayAdmin = j.hayAdmin; guardarL(); render(); }).catch(()=>{});
 render();
