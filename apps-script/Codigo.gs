@@ -18,14 +18,15 @@
  * Profesor Gonzalo George Toledo
  */
 
-const HOJAS = {U: "Usuarios", M: "Movimientos", C: "Codigos", A: "Actividades", R: "Resultados"};
+const HOJAS = {U: "Usuarios", M: "Movimientos", C: "Codigos", A: "Actividades", R: "Resultados", K: "Creditos"};
 const CU = ["id", "rol", "nombre", "curso", "saldo", "estado", "codigo", "disp", "sal", "pa", "pt", "pc", "fallos", "bloqueado", "tarjeta", "creado", "creadoPor"];
 const CM = ["fecha", "tipo", "deId", "deNombre", "aId", "aNombre", "monto", "detalle", "porId", "porNombre"];
 const CC = ["codigo", "tipo", "usuarioId", "monto", "detalle", "estado", "creado", "pagadorId", "resuelto"];
 const CA = ["id", "nombre", "compras", "creado", "creadoPor"];
 const CR = ["fecha", "usuarioId", "nombre", "curso", "actividad", "total", "correctas", "errores", "cajero"];
-const COLS = {U: CU, M: CM, C: CC, A: CA, R: CR};
-const TEXTO = {A: ["id"], R: ["usuarioId"], U: ["id", "codigo", "disp", "sal", "pa", "pt", "pc", "tarjeta", "curso"], M: ["deId", "aId", "porId"], C: ["codigo", "usuarioId", "pagadorId"]};
+const CK = ["id", "usuarioId", "nombre", "comercioId", "comercio", "detalle", "capital", "cuotas", "tasa", "cuota", "pagadas", "saldoCapital", "atrasadas", "estado", "creado", "pagadoTotal"];
+const COLS = {U: CU, M: CM, C: CC, A: CA, R: CR, K: CK};
+const TEXTO = {K: ["id", "usuarioId", "comercioId"], A: ["id"], R: ["usuarioId"], U: ["id", "codigo", "disp", "sal", "pa", "pt", "pc", "tarjeta", "curso"], M: ["deId", "aId", "porId"], C: ["codigo", "usuarioId", "pagadorId"]};
 const VENCE = {cobro: 30, giro: 60};   // minutos
 const ALFA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
@@ -148,10 +149,41 @@ function frenoActivacion(fallo) {
   if (fallo) c.put("actfail", String(n + 1), 600);
 }
 
+/* ---------- crédito en cuotas (reglas que fija el profesor) ---------- */
+const CRED0 = {activo: true, tasa: 2, planes: [1, 3, 6, 12], cupo: 30000, sinInteres1: true};
+function credConfig() {
+  let c = {}; try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty("credito") || "{}"); } catch (e) {}
+  return Object.assign({}, CRED0, c);
+}
+function tasaPlan(cfg, n) { return n === 1 && cfg.sinInteres1 ? 0 : Number(cfg.tasa) || 0; }
+/* cuota fija (sistema francés): C = P·i / (1 − (1+i)^−n); sin interés, P/n */
+function cuotaFija(P, tasa, n) { const i = tasa / 100; return i ? Math.round(P * i / (1 - Math.pow(1 + i, -n))) : Math.ceil(P / n); }
+const creditos = () => leer("K", CK).map(k => Object.assign(k, {id: String(k.id), usuarioId: String(k.usuarioId), capital: Number(k.capital), cuotas: Number(k.cuotas), tasa: Number(k.tasa),
+  cuota: Number(k.cuota), pagadas: Number(k.pagadas) || 0, saldoCapital: Number(k.saldoCapital), atrasadas: Number(k.atrasadas) || 0, pagadoTotal: Number(k.pagadoTotal) || 0}));
+function proximaCuota(k) {
+  const interes = Math.round(k.saldoCapital * k.tasa / 100);
+  let amort = k.cuota - interes;
+  if (k.pagadas + 1 >= k.cuotas || amort >= k.saldoCapital) amort = k.saldoCapital;
+  return {monto: amort + interes, interes, amort};
+}
+function pagarCuota(k, t, por) {   // descuenta una cuota del saldo de t; devuelve el monto
+  const c = proximaCuota(k);
+  t.saldo -= c.monto; k.saldoCapital -= c.amort; k.pagadas += 1; k.pagadoTotal += c.monto; k.atrasadas = Math.max(0, k.atrasadas - 1);
+  if (k.saldoCapital <= 0) { k.saldoCapital = 0; k.estado = "pagado"; }
+  escribir("U", CU, t); escribir("K", CK, k);
+  agregar("M", CM, [mov("Pago de cuota", t, null, c.monto, "Cuota " + k.pagadas + "/" + k.cuotas + " · " + (k.detalle || k.comercio), por)]);
+  return c.monto;
+}
+function credVista(k) {
+  const p = k.estado === "vigente" ? proximaCuota(k) : {monto: 0};
+  return {id: k.id, nombre: k.nombre, comercio: k.comercio, detalle: k.detalle, capital: k.capital, cuotas: k.cuotas, tasa: k.tasa, cuota: k.cuota,
+    pagadas: k.pagadas, deuda: k.saldoCapital, atrasadas: k.atrasadas, estado: k.estado, t: new Date(k.creado).getTime(), proxima: p.monto, pagado: k.pagadoTotal};
+}
+
 /* ---------- acciones ---------- */
 const ESCRIBE = ["crearAdmin", "activarClaves", "login", "transferir", "cobroCrear", "cobroPagar", "cobroAnular", "giroCrear", "giroAnular",
   "tarjetaVincular", "cambiarClave", "cajaSaldo", "cajaVenta", "cajaGiro", "cajaGiroCodigoOk", "profCrear", "profAbonar", "profRestablecer",
-  "profDesbloquear", "profTarjeta", "profDesactivar", "adminProfesor", "profDescontar", "cajaPin", "actGuardar", "actBorrar", "actResultado"];
+  "profDesbloquear", "profTarjeta", "profDesactivar", "adminProfesor", "profDescontar", "cajaPin", "actGuardar", "actBorrar", "actResultado", "cajaVentaCredito", "creditoPagarCuota", "creditoPrepagar", "profCreditoConfig", "profCobrarCuotas"];
 
 const API = {
   estado() { return {hayAdmin: usuarios().some(u => u.rol === "admin")}; },
@@ -191,11 +223,13 @@ const API = {
   yo(q) {
     const {u} = quien(q);
     const ms = leer("M", CM).filter(m => String(m.deId) === u.id || String(m.aId) === u.id).slice(-60).reverse().map(m => ({
-      t: new Date(m.fecha).getTime(), tipo: m.tipo, m: Number(m.monto), signo: String(m.aId) === u.id ? 1 : -1,
+      t: new Date(m.fecha).getTime(), tipo: m.tipo, m: Number(m.monto), signo: String(m.aId) === u.id ? 1 : m.tipo === "Compra a crédito" ? 0 : -1,
       otro: String(m.aId) === u.id ? m.deNombre : m.aNombre, detalle: m.detalle}));
     const cs = codigos().filter(c => c.usuarioId === u.id && c.estado === "pendiente" && !vencido(c))
       .map(c => ({codigo: c.codigo, tipo: c.tipo, m: c.monto, detalle: c.detalle, vence: new Date(c.creado).getTime() + VENCE[c.tipo] * 60000}));
-    return {perfil: perfil(u), movs: ms, codigos: cs};
+    const cfg = credConfig(), ks = creditos().filter(k => k.usuarioId === u.id && (k.estado === "vigente" || Date.now() - new Date(k.creado).getTime() < 30 * 86400000));
+    const usado = ks.filter(k => k.estado === "vigente").reduce((s, k) => s + k.saldoCapital, 0);
+    return {perfil: perfil(u), movs: ms, codigos: cs, credito: {config: cfg, usado, disponible: Math.max(0, cfg.cupo - usado), lista: ks.map(credVista).reverse()}};
   },
   directorio(q) {
     const {us} = quien(q);
@@ -343,7 +377,8 @@ const API = {
       .sort((a, b) => (a.curso + a.nombre).localeCompare(b.curso + b.nombre, "es"));
     const ms = leer("M", CM).slice(-120).reverse().map(m => ({t: new Date(m.fecha).getTime(), tipo: m.tipo, de: m.deNombre, a: m.aNombre, m: Number(m.monto), detalle: m.detalle, por: m.porNombre}));
     const total = lista.reduce((s, x) => s + x.saldo, 0);
-    return {lista, movs: ms, total, soyAdmin: u.rol === "admin"};
+    const ks = creditos().filter(k => k.estado === "vigente").map(credVista);
+    return {lista, movs: ms, total, soyAdmin: u.rol === "admin", credito: {config: credConfig(), lista: ks}};
   },
   profCrear(q) {
     const {u, us} = quien(q); if (!esProf(u)) throw err("Solo para profesores."); verificar(u, "pc", q.pc);
@@ -398,6 +433,62 @@ const API = {
     if (t.rol === "admin") throw err("El administrador no se puede desactivar.");
     t.estado = "inactivo"; t.disp = ""; escribir("U", CU, t);
     return {};
+  },
+  creditoConfig(q) { quien(q); return {config: credConfig()}; },
+  cajaVentaCredito(q) {
+    const {u, us} = quien(q), cfg = credConfig();
+    if (!cfg.activo) throw err("El crédito no está disponible.");
+    const t = us.find(x => x.id === String(q.uid) && x.estado === "activo");
+    if (!t) throw err("Cuenta no encontrada."); if (t.id === u.id) throw err("No puedes cobrarte a ti mismo.");
+    if (!t.pt) throw err("Tarjeta no activada.");
+    verificar(t, "pt", q.pin);
+    const m = monto(q.m), n = Number(q.n);
+    if (cfg.planes.map(Number).indexOf(n) < 0) throw err("Plan de cuotas no disponible.");
+    const ks = creditos(), usado = ks.filter(k => k.usuarioId === t.id && k.estado === "vigente").reduce((s, k) => s + k.saldoCapital, 0);
+    const aut = String(100000 + Math.floor(Math.random() * 900000));
+    if (usado + m > cfg.cupo) return {aprobada: false, motivo: "CUPO INSUFICIENTE", nombre: t.nombre, disponible: Math.max(0, cfg.cupo - usado)};
+    const tasa = tasaPlan(cfg, n), cuota = cuotaFija(m, tasa, n);
+    const k = {id: "k" + azar(8, ALFA), usuarioId: t.id, nombre: t.nombre, comercioId: u.id, comercio: u.nombre, detalle: String(q.g || "").slice(0, 40),
+      capital: m, cuotas: n, tasa, cuota, pagadas: 0, saldoCapital: m, atrasadas: 0, estado: "vigente", creado: new Date(), pagadoTotal: 0};
+    agregar("K", CK, [k]);
+    u.saldo += m; escribir("U", CU, u);
+    agregar("M", CM, [mov("Compra a crédito", t, u, m, n + " cuota" + (n === 1 ? "" : "s") + " de " + cuota + (k.detalle ? " · " + k.detalle : ""), u)]);
+    return {aprobada: true, aut, nombre: t.nombre, n, cuota, tasa};
+  },
+  creditoPagarCuota(q) {
+    const {u} = quien(q); verificar(u, "pc", q.pc);
+    const k = creditos().find(x => x.id === String(q.id) && x.usuarioId === u.id && x.estado === "vigente"); if (!k) throw err("Crédito no encontrado o ya pagado.");
+    const c = proximaCuota(k); if (u.saldo < c.monto) throw err("Saldo insuficiente para pagar la cuota.");
+    const pagado = pagarCuota(k, u, u);
+    return {saldo: u.saldo, pagado, estado: k.estado};
+  },
+  creditoPrepagar(q) {
+    const {u} = quien(q); verificar(u, "pc", q.pc);
+    const k = creditos().find(x => x.id === String(q.id) && x.usuarioId === u.id && x.estado === "vigente"); if (!k) throw err("Crédito no encontrado o ya pagado.");
+    const total = k.saldoCapital; if (u.saldo < total) throw err("Saldo insuficiente para pagar toda la deuda.");
+    u.saldo -= total; k.pagadoTotal += total; k.saldoCapital = 0; k.estado = "pagado"; k.atrasadas = 0; escribir("U", CU, u); escribir("K", CK, k);
+    agregar("M", CM, [mov("Pago anticipado de crédito", u, null, total, k.detalle || k.comercio, u)]);
+    return {saldo: u.saldo, pagado: total};
+  },
+  profCreditoConfig(q) {
+    const {u} = quien(q); if (!esProf(u)) throw err("Solo los profesores cambian las reglas del crédito.");
+    const planes = (Array.isArray(q.planes) ? q.planes : String(q.planes || "").split(/[^\d]+/)).map(Number).filter(n => n >= 1 && n <= 48);
+    const cfg = {activo: !!q.activo, tasa: Math.max(0, Math.min(20, Number(q.tasa) || 0)), planes: Array.from(new Set(planes)).sort((a, b) => a - b).slice(0, 9),
+      cupo: Math.max(0, Math.round(Number(q.cupo) || 0)), sinInteres1: !!q.sinInteres1};
+    if (!cfg.planes.length) throw err("Indica al menos un plan de cuotas.");
+    PropertiesService.getScriptProperties().setProperty("credito", JSON.stringify(cfg));
+    return {config: cfg};
+  },
+  profCobrarCuotas(q) {
+    const {u, us} = quien(q); if (!esProf(u)) throw err("Solo para profesores."); verificar(u, "pc", q.pc);
+    let cobradas = 0, impagas = 0, total = 0; const nombresImpagos = [];
+    creditos().filter(k => k.estado === "vigente").forEach(k => {
+      const t = us.find(x => x.id === k.usuarioId); if (!t) return;
+      const c = proximaCuota(k);
+      if (t.saldo >= c.monto) { total += pagarCuota(k, t, u); cobradas++; }
+      else { k.atrasadas += 1; escribir("K", CK, k); impagas++; nombresImpagos.push(t.nombre); }
+    });
+    return {cobradas, impagas, total, impagos: nombresImpagos};
   },
   profDescontar(q) {
     const {u, us} = quien(q); if (!esProf(u)) throw err("Solo un profesor puede descontar dinero."); verificar(u, "pc", q.pc);

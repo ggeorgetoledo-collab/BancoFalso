@@ -388,6 +388,7 @@ main{margin-bottom:calc(12px + env(safe-area-inset-bottom,0px))!important}
         <li><b>Mi cuenta:</b> saldo y movimientos, cobrar con un código de 6 dígitos (para un negocio), pagar con código, transferir y giro sin tarjeta. Cada operación se aprueba con la clave de 6 dígitos.</li>
         <li><b>Caja:</b> el teléfono de quien vende funciona como terminal. El comprador acerca su tarjeta vinculada (o se le busca por nombre) y escribe su PIN. Los giros solo se hacen en la caja de un profesor.</li>
         <li><b>Actividades:</b> en la caja, opción 4. El profesor arma (o pega desde Excel, Sheets o Word) una lista de compras con su precio y el saldo que tendrá el estudiante en cada una; el estudiante las paga una tras otra, calcula cuánto le queda o se da cuenta de que no le alcanza, y su resultado se guarda. Usan saldo de práctica: no cambian los saldos reales.</li>
+        <li><b>Crédito:</b> el profesor fija la tasa de interés mensual, los planes de cuotas, el cupo de cada estudiante y si 1 cuota va sin interés. En la caja se elige crédito y el número de cuotas, y se ve el valor de cada cuota, el costo total y la CAE aproximada. En Mi cuenta › Crédito el estudiante ve su deuda, paga cuotas o paga todo, y usa un simulador. El profesor cobra la cuota del mes a todos con un botón; a quien no le alcance, la cuota le queda atrasada.</li>
         <li><b>Profesor:</b> agrega estudiantes por curso, entrega códigos, abona o descuenta dinero (solo los profesores pueden crearlo o quitarlo), desbloquea cuentas y vincula tarjetas. El administrador además agrega profesores.</li>
         <li>Tres claves incorrectas seguidas bloquean la cuenta. Si la app queda más de 5 minutos en segundo plano, vuelve a pedir la clave. Nunca uses claves ni PIN de tarjetas reales.</li>
       </ol>
@@ -556,14 +557,14 @@ function vEntrar(){
 /* ---------- Mi cuenta ---------- */
 function movRow(m){
   return `<div class="cjr"><span><b style="color:var(--text)">${esc(m.tipo)}${m.otro ? (m.signo > 0 ? " de " : " a ") + esc(m.otro) : ""}</b><small>${m.detalle ? esc(m.detalle) + " · " : ""}${fechaHora(m.t)}</small></span>
-    <b class="${m.signo > 0 ? "cjpos" : "cjneg"}">${m.signo > 0 ? "+" : "−"}${clp(m.m)}</b></div>`;
+    <b class="${m.signo > 0 ? "cjpos" : m.signo < 0 ? "cjneg" : ""}">${m.signo > 0 ? "+" : m.signo < 0 ? "−" : ""}${clp(m.m)}${m.signo===0 ? "<small>en cuotas</small>" : ""}</b></div>`;
 }
 function vHome(){
   const y = ST.yo, p = y.perfil;
   return `<div class="card"><div class="bk-hd"><span class="bk-logo">${BKLOGO}</span><div style="flex:1"><small class="tnote">Hola,</small><b>${esc(p.nombre)}</b></div><button class="btn" data-v="salir" style="min-height:40px;padding:0 14px">Salir</button></div>
     <div class="reads" style="grid-template-columns:1fr"><div class="read cjamt"><span>Saldo disponible</span><b>${clp(p.saldo)}</b></div></div>
     <p class="tnote" style="margin-top:8px">${esc(p.curso)} · ${p.tarjeta ? "tarjeta vinculada" : "sin tarjeta vinculada"} · <button class="btn" data-v="refrescar" style="min-height:32px;font-size:13px;padding:0 10px">Actualizar</button></p></div>
-    <div class="bk-grid"><button class="btn" data-v="cobrar">Cobrar</button><button class="btn" data-v="pagar">Pagar con código</button><button class="btn" data-v="transf">Transferir</button><button class="btn" data-v="giro">Giro sin tarjeta</button><button class="btn" data-v="tarj">Mi tarjeta</button><button class="btn" data-v="seg">Seguridad</button></div>
+    <div class="bk-grid"><button class="btn" data-v="cobrar">Cobrar</button><button class="btn" data-v="pagar">Pagar con código</button><button class="btn" data-v="transf">Transferir</button><button class="btn" data-v="giro">Giro sin tarjeta</button><button class="btn" data-v="cred">Crédito</button><button class="btn" data-v="tarj">Mi tarjeta</button><button class="btn" data-v="seg">Seguridad</button></div>
     ${y.codigos.length ? `<div class="card"><h2>Códigos vigentes</h2>${y.codigos.map(c=>`<div class="cjr"><span><b style="color:var(--text);font-family:var(--pix);letter-spacing:.1em">${c.codigo}</b><small>${c.tipo==="giro" ? "Giro" : "Cobro" + (c.detalle ? ": " + esc(c.detalle) : "")} · vence ${hhmm(c.vence)}</small></span><b>${clp(c.m)}<small><button class="btn danger" data-v="anular" data-cod="${c.codigo}" style="min-height:34px;font-size:13px;padding:0 10px;margin-top:4px">Anular</button></small></b></div>`).join("")}</div>` : ""}
     <div class="card"><h2>Últimos movimientos</h2>${y.movs.length ? y.movs.slice(0, 30).map(movRow).join("") : `<div class="empty">Aún no hay movimientos.</div>`}</div>`;
 }
@@ -632,6 +633,7 @@ function vProf(){
   return `<div class="card"><h2>Zona del profesor</h2><p>Dinero en circulación: <b>${clp(P.total)}</b> · ${P.lista.filter(x=>x.rol==="estudiante").length} estudiantes</p>
       <div class="cjpay cjsm"><button class="btn primary" data-v="pAgregar">Agregar estudiantes</button><button class="btn" data-v="pAbonar">Abonar dinero</button>${P.soyAdmin ? `<button class="btn" data-v="pProfe">Agregar profesor</button>` : ""}<button class="btn" data-v="pRefrescar">Actualizar</button></div></div>
     ${actCard()}
+    ${credProfCard()}
     <div class="card"><h2>Cuentas</h2>
       <div class="cjpay cjsm" style="margin-bottom:8px"><button class="btn${!c ? " on" : ""}" data-v="pCurso" data-c="">Todos</button>${cursos.map(k=>`<button class="btn${c===k ? " on" : ""}" data-v="pCurso" data-c="${esc(k)}">${esc(k)}</button>`).join("")}</div>
       ${lista.length && c ? `<div class="acts" style="margin:0 0 8px"><button class="btn" data-v="pCodigos">Ver códigos de activación de ${esc(c)}</button></div>` : ""}
@@ -656,6 +658,7 @@ const OPT = {venta:"VENTA", giro:"GIRO CON TARJETA", girocod:"GIRO CON CÓDIGO",
 const T = {st:"menu", op:"venta", monto:0, pin:"", cod:"", uid:null, nombre:"", nfc:"", msg:null, next:"menu", res:null, vch:null, vchX:false, antes:0, ans:"", pm:"", int:0};
 function posScr(){
   if(T.st.indexOf("act")===0) return actScr();
+  if(T.st==="cuotas" || T.st==="credok") return credScr();
   const tit = OPT[T.op], m = clp(T.monto);
   switch(T.st){
     case "menu": return `<div class="pos-t">MENÚ PRINCIPAL</div><div class="pos-menu"><span>1</span> VENTA<br><span>2</span> GIRO<br><span>3</span> CONSULTA DE SALDO<br><span>4</span> ACTIVIDAD<br><span>*</span> PRÁCTICA: ${L.prac ? "SÍ" : "NO"}</div><div class="pos-nfc">Cobra: ${esc(ST.yo ? ST.yo.perfil.nombre : "")} · verde OK · amarillo borrar · rojo anular</div>`;
@@ -664,16 +667,16 @@ function posScr(){
     case "tipo": return `<div class="pos-t">${tit}</div><div class="pos-s pos-der">${m}</div><div class="pos-s pos-izq">SELECCIONE TIPO DE TARJETA:</div><div class="pos-menu"><span>1</span> DÉBITO<br><span>2</span> CRÉDITO</div>`;
     case "cod": return `<div class="pos-t">${tit}</div><div class="pos-s">INGRESE CÓDIGO DE GIRO</div><div class="pos-big pos-code">${(T.cod + "______").slice(0, 6)}</div><div class="pos-s">OK PARA CONTINUAR</div>`;
     case "codok": return `<div class="pos-t">${tit}</div><div class="pos-s">${esc(T.nombre.toUpperCase())}</div><div class="pos-big">${m}</div><div class="pos-s">OK PARA CONFIRMAR</div>`;
-    case "tarjeta": return `<div class="pos-t">${tit}${T.op==="saldo" ? "" : " DÉBITO"}</div>${T.op==="saldo" ? "" : `<div class="pos-big pos-der">${m}</div>`}<svg class="pos-cl" viewBox="0 0 40 24" aria-hidden="true"><path d="M8 6a8 8 0 0 1 0 12M14 3a13 13 0 0 1 0 18M20 0.5a17 17 0 0 1 0 23"/></svg><div class="pos-s">ACERQUE, INSERTE O<br>DESLICE SU TARJETA</div><div class="pos-nfc" id="posN">${esc(T.nfc)}</div><div class="pos-chips"><button data-a="posBuscar">BUSCAR TITULAR POR NOMBRE</button></div>`;
+    case "tarjeta": return `<div class="pos-t">${tit}${T.op==="saldo" ? "" : T.cred ? " CRÉDITO" : " DÉBITO"}</div>${T.op==="saldo" ? "" : `<div class="pos-big pos-der">${m}</div>`}<svg class="pos-cl" viewBox="0 0 40 24" aria-hidden="true"><path d="M8 6a8 8 0 0 1 0 12M14 3a13 13 0 0 1 0 18M20 0.5a17 17 0 0 1 0 23"/></svg><div class="pos-s">ACERQUE, INSERTE O<br>DESLICE SU TARJETA</div><div class="pos-nfc" id="posN">${esc(T.nfc)}</div><div class="pos-chips"><button data-a="posBuscar">BUSCAR TITULAR POR NOMBRE</button></div>`;
     case "elige": return `<div class="pos-t">${tit}</div><div class="pos-mid">TARJETA DETECTADA</div><div class="pos-nfc">Esta tarjeta cambia su número en cada toque</div><div class="pos-chips"><button data-a="posBuscar">BUSCAR TITULAR</button></div>`;
-    case "pin": return `<div class="pos-t">${tit}${T.op==="saldo" ? "" : " DÉBITO"}</div>${T.op==="saldo" ? "" : `<div class="pos-s pos-der">MONTO: ${m}</div>`}<div class="pos-s pos-izq">INGRESE SU CLAVE:</div><div class="pos-big pos-code">${"*".repeat(T.pin.length) || "&nbsp;"}</div><div class="pos-s">Y PRESIONE TECLA VERDE</div><div class="pos-nfc">${esc(T.nombre)}</div>`;
+    case "pin": return `<div class="pos-t">${tit}${T.op==="saldo" ? "" : T.cred ? " CRÉDITO" : " DÉBITO"}</div>${T.op==="saldo" ? "" : `<div class="pos-s pos-der">MONTO: ${m}</div>`}<div class="pos-s pos-izq">INGRESE SU CLAVE:</div><div class="pos-big pos-code">${"*".repeat(T.pin.length) || "&nbsp;"}</div><div class="pos-s">Y PRESIONE TECLA VERDE</div><div class="pos-nfc">${esc(T.nombre)}</div>`;
     case "proc": return `<div class="pos-t">${tit}</div><div class="pos-mid">PROCESANDO</div><div class="pos-s pos-blink" id="posEt">${T.etapa || "CONECTANDO…"}</div><div class="pos-s">NO RETIRE LA TARJETA</div>`;
     case "prac": return `<div class="pos-t">${tit} · MODO PRÁCTICA</div><div class="pos-s">SALDO ${clp(T.antes)} · ${T.op==="venta" ? "PAGA" : "GIRA"} ${m}</div><div class="pos-mid">¿CUÁNTO LE QUEDARÁ?</div><div class="pos-big">${T.ans ? clp(cjInt(T.ans)) : "$ _"}</div><div class="pos-s ${T.pm.indexOf("CORRECTO")===0 ? "pos-ok" : "pos-no"}">${esc(T.pm) || "ESCRIBA Y PRESIONE OK"}</div>`;
     case "msg": { const g = T.msg; return `<div class="pos-t">${esc(g[0])}</div><div class="pos-mid ${g[2]||""}">${esc(g[1])}</div>${g[3] ? `<div class="pos-s">${esc(g[3])}</div>` : ""}<div class="pos-s">PRESIONE TECLA VERDE</div>`; }
     case "res": { const r = T.res;
       if(r.tipo==="saldo") return `<div class="pos-t">${tit}</div><div class="pos-s pos-izq">${esc(T.nombre.toUpperCase())}</div><div class="pos-s pos-izq">SALDO DISPONIBLE:</div><div class="pos-big pos-der">${clp(r.s)}</div><div class="pos-s">PRESIONE TECLA VERDE</div>`;
-      if(!r.ok) return `<div class="pos-t">${tit}</div><div class="pos-mid pos-no">TRANSACCIÓN<br>RECHAZADA</div><div class="pos-s">FONDOS INSUFICIENTES</div><div class="pos-s">PRESIONE TECLA VERDE</div>`;
-      return `<div class="pos-t">${tit}</div><div class="pos-mid pos-ok">TRANSACCIÓN<br>APROBADA</div><div class="pos-big pos-der">${clp(r.m)}</div><div class="pos-s pos-izq">N° OPERACIÓN: ${r.nop}<br>CÓD. AUTORIZACIÓN: ${r.aut}</div>${r.tipo==="venta" ? "" : `<div class="pos-s pos-ok">ENTREGUE EL EFECTIVO</div>`}<div class="pos-s">IMPRIMIENDO COMPROBANTE…</div>`; }
+      if(!r.ok) return `<div class="pos-t">${tit}</div><div class="pos-mid pos-no">TRANSACCIÓN<br>RECHAZADA</div><div class="pos-s">${esc(r.motivo || "FONDOS INSUFICIENTES")}</div><div class="pos-s">PRESIONE TECLA VERDE</div>`;
+      return `<div class="pos-t">${tit}</div><div class="pos-mid pos-ok">TRANSACCIÓN<br>APROBADA</div><div class="pos-big pos-der">${clp(r.m)}</div>${r.n ? `<div class="pos-s">${r.n} CUOTA${r.n===1 ? "" : "S"} DE ${clp(r.cuota)}</div>` : ""}<div class="pos-s pos-izq">N° OPERACIÓN: ${r.nop}<br>CÓD. AUTORIZACIÓN: ${r.aut}</div>${r.tipo==="venta" ? "" : `<div class="pos-s pos-ok">ENTREGUE EL EFECTIVO</div>`}<div class="pos-s">IMPRIMIENDO COMPROBANTE…</div>`; }
   }
   return "";
 }
@@ -683,8 +686,9 @@ function posVch(){ const v = T.vch; if(!v) return "";
     <div class="vch-c"><b>${v.tit}</b></div>
     ${R("FECHA", v.fecha)}${R("TERMINAL", v.term || "00000001")}${v.nop ? R("N° OPERACIÓN", v.nop) : ""}
     ${R(v.medio[0], v.medio[1])}${v.cli ? R("CLIENTE", v.nom) : ""}<div class="vch-l"></div>
-    <div class="vch-r vch-tot"><span>TOTAL</span><span>${clp(v.m)}</span></div><div class="vch-l"></div>
-    <div class="vch-c">${v.ok ? `CÓD. AUTORIZACIÓN: ${v.aut}<br><b>TRANSACCIÓN APROBADA</b>` : "<b>TRANSACCIÓN RECHAZADA</b><br>FONDOS INSUFICIENTES"}</div><div class="vch-l"></div>
+    <div class="vch-r vch-tot"><span>TOTAL</span><span>${clp(v.m)}</span></div>
+    ${v.cred ? R("CUOTAS", String(v.cred.n)) + R("VALOR CUOTA", clp(v.cred.cuota)) + R("TOTAL A PAGAR", clp(v.cred.total)) : ""}<div class="vch-l"></div>
+    <div class="vch-c">${v.ok ? `CÓD. AUTORIZACIÓN: ${v.aut}<br><b>TRANSACCIÓN APROBADA</b>` : "<b>TRANSACCIÓN RECHAZADA</b><br>" + esc(v.motivo || "FONDOS INSUFICIENTES")}</div><div class="vch-l"></div>
     <div class="vch-c">COPIA CLIENTE</div><div class="vch-c" style="margin-top:6px"><b>SIMULACIÓN · DINERO FICTICIO</b><br>SIN VALIDEZ</div></div>`;
 }
 function posRender(){
@@ -734,21 +738,23 @@ async function posPin(){
   T.st = "proc"; etapas(); posRender(); const pin = T.pin; T.pin = "";
   try{
     if(T.op==="saldo"){ const j = await api("cajaSaldo", {uid:T.uid, pin}); T.res = {tipo:"saldo", s:j.saldo}; T.vch = null; T.st = "res"; posRender(); return; }
-    if(L.prac){ const j = await api("cajaSaldo", {uid:T.uid, pin}); T.antes = j.saldo; T.pinOk = pin;
+    if(L.prac && !T.cred){ const j = await api("cajaSaldo", {uid:T.uid, pin}); T.antes = j.saldo; T.pinOk = pin;
       if(j.saldo >= T.monto){ T.st = "prac"; T.int = 0; T.ans = ""; T.pm = ""; posRender(); return; } }
     await posEjecutar(pin);
   }catch(e){ posError(e, "menu"); }
 }
 async function posEjecutar(pin){
   T.st = "proc"; etapas(); posRender();
+  const tarj = T.tag4 ? "**** " + T.tag4 : "**** ****";
+  if(T.cred){ const j = await api("cajaVentaCredito", {uid:T.uid, pin, m:T.monto, n:T.n}); posFin(j, ["TARJETA CRÉDITO", tarj]); return; }
   const j = await api(T.op==="venta" ? "cajaVenta" : "cajaGiro", {uid:T.uid, pin, m:T.monto});
-  posFin(j, ["TARJETA DÉBITO", T.tag4 ? "**** " + T.tag4 : "**** ****"]);
+  posFin(j, ["TARJETA DÉBITO", tarj]);
 }
 function posFin(j, medio){
   const ok = !!j.aprobada;
   const nop = ok ? nOperacion() : "";
-  T.res = {tipo:T.op==="venta" ? "venta" : "giro", ok, aut:j.aut, m:T.monto, nop};
-  T.vchX = false; T.vch = {tit:T.op==="venta" ? "VENTA DÉBITO" : OPT[T.op], fecha:fechaHora(Date.now()), com:ST.yo.perfil.nombre, nom:j.nombre || T.nombre, cli:true, medio, m:T.monto, ok, aut:j.aut, nop, term:"BE" + String(ST.yo.perfil.id || "").slice(-6).toUpperCase()};
+  T.res = {tipo:T.op==="venta" ? "venta" : "giro", ok, aut:j.aut, m:T.monto, nop, motivo:j.motivo, n:T.cred ? j.n : 0, cuota:j.cuota};
+  T.vchX = false; T.vch = {cred:T.cred && ok ? {n:j.n, cuota:j.cuota, total:planCredito(T.monto, j.tasa, j.n).total} : null, motivo:j.motivo, tit:T.op==="venta" ? (T.cred ? "VENTA CRÉDITO" : "VENTA DÉBITO") : OPT[T.op], fecha:fechaHora(Date.now()), com:ST.yo.perfil.nombre, nom:j.nombre || T.nombre, cli:true, medio, m:T.monto, ok, aut:j.aut, nop, term:"BE" + String(ST.yo.perfil.id || "").slice(-6).toUpperCase()};
   T.st = "res"; if(posVisible()) posRender();
   if(ok) refrescarYo();
 }
@@ -766,22 +772,23 @@ async function posRevisar(){
 function posKey(k){
   const dig = /^\d$/.test(k);
   if(T.st.indexOf("act")===0){ actKey(k); return; }
+  if(T.st==="cuotas" || T.st==="credok"){ credKey(k); return; }
   switch(T.st){
     case "menu":
       if(k==="4"){ T.vch = null; T.st = "actsel"; cargarActs(()=>{ if(T.st==="actsel" && posVisible()) posRender(); }); break; }
-      if(k==="1"){ T.op = "venta"; T.monto = 0; T.vch = null; T.st = "monto"; }
+      if(k==="1"){ T.op = "venta"; T.cred = false; T.monto = 0; T.vch = null; T.st = "monto"; }
       else if(k==="2"){ T.vch = null; if(!esProfe()){ posMsg(["GIRO", "SOLO PROFESORES", "pos-no", "LOS GIROS SE HACEN EN LA CAJA DE UN PROFESOR"], "menu"); return; } T.st = "giromodo"; }
-      else if(k==="3"){ T.op = "saldo"; T.monto = 0; T.vch = null; posEsperar(); return; }
+      else if(k==="3"){ T.op = "saldo"; T.cred = false; T.monto = 0; T.vch = null; posEsperar(); return; }
       else if(k==="*"){ L.prac = !L.prac; guardarL(); }
       else return; break;
     case "giromodo":
-      if(k==="1"){ T.op = "giro"; T.monto = 0; T.st = "monto"; } else if(k==="2"){ T.op = "girocod"; T.cod = ""; T.st = "cod"; } else if(k==="x") T.st = "menu"; else return; break;
+      if(k==="1"){ T.op = "giro"; T.cred = false; T.monto = 0; T.st = "monto"; } else if(k==="2"){ T.op = "girocod"; T.cod = ""; T.st = "cod"; } else if(k==="x") T.st = "menu"; else return; break;
     case "monto":
       if(dig) T.monto = Math.min(cjInt(String(T.monto || "") + k), 9999999); else if(k==="b") T.monto = Math.floor(T.monto/10); else if(k==="x") T.st = "menu";
       else if(k==="ok"){ if(T.monto <= 0) return; T.st = "tipo"; } else return; break;
     case "tipo":
-      if(k==="1"){ posEsperar(); return; }
-      if(k==="2"){ posMsg([OPT[T.op], "TARJETA SOLO DÉBITO", "pos-no", "SELECCIONE DÉBITO"], "tipo"); return; }
+      if(k==="1"){ T.cred = false; posEsperar(); return; }
+      if(k==="2"){ if(T.op==="venta"){ credIniciar(); return; } posMsg([OPT[T.op], "GIRO SOLO CON DÉBITO", "pos-no", "SELECCIONE DÉBITO"], "tipo"); return; }
       if(k==="x") T.st = "menu"; else return; break;
     case "cod":
       if(dig && T.cod.length < 6) T.cod += k; else if(k==="b") T.cod = T.cod.slice(0, -1); else if(k==="x") T.st = "menu"; else if(k==="ok" && T.cod.length===6){ posCodigo(); return; } else return; break;
@@ -1017,6 +1024,87 @@ function actCard(){
     <div class="acts"><button class="btn primary" data-v="actNueva">Nueva actividad</button><button class="btn" data-v="actRes">Resultados</button></div></div>`;
 }
 
+/* ---------- CRÉDITO en cuotas (reglas del profesor) ---------- */
+/* Cuota fija (sistema francés). El cálculo exacto lo hace el servidor; aquí se simula igual para mostrarlo. */
+const credCfg = ()=>(ST.yo && ST.yo.credito && ST.yo.credito.config) || ST.credCfg || null;
+const tasaPlan = (cfg, n)=>n===1 && cfg.sinInteres1 ? 0 : Number(cfg.tasa) || 0;
+function planCredito(P, tasa, n){
+  const i = tasa / 100, cuota = i ? Math.round(P * i / (1 - Math.pow(1 + i, -n))) : Math.ceil(P / n);
+  let saldo = P, total = 0;
+  for(let k = 0; k < n; k++){ const int = Math.round(saldo * i); let am = cuota - int; if(k===n - 1 || am >= saldo) am = saldo; total += am + int; saldo -= am; if(saldo <= 0) break; }
+  const cae = i ? (Math.pow(1 + i, 12) - 1) * 100 : 0;
+  return {cuota, total, interes:total - P, cae};
+}
+const pct = x=>String(Math.round(x * 10) / 10).replace(".", ",") + "%";
+function cuotasTxt(cfg, n){ const t = tasaPlan(cfg, n); return `${n} CUOTA${n===1 ? "" : "S"}${t ? "" : " SIN INTERÉS"}`; }
+
+/* pantalla y teclas de la caja */
+function credScr(){
+  const cfg = credCfg(), m = clp(T.monto);
+  if(T.st==="cuotas") return `<div class="pos-t">VENTA CRÉDITO</div><div class="pos-s pos-der">${m}</div><div class="pos-s pos-izq">NÚMERO DE CUOTAS:</div><div class="pos-menu">${cfg.planes.slice(0, 9).map((n, i)=>`<span>${i + 1}</span> ${cuotasTxt(cfg, n)}`).join("<br>")}</div>`;
+  const p = planCredito(T.monto, tasaPlan(cfg, T.n), T.n);
+  return `<div class="pos-t">VENTA CRÉDITO</div><div class="pos-s pos-der">MONTO: ${m}</div><div class="pos-mid">${T.n} CUOTA${T.n===1 ? "" : "S"} DE ${clp(p.cuota)}</div>
+    <div class="pos-s pos-izq">TASA: ${pct(tasaPlan(cfg, T.n))} MENSUAL<br>COSTO TOTAL: ${clp(p.total)}<br>INTERESES: ${clp(p.interes)}<br>CAE APROX.: ${pct(p.cae)}</div><div class="pos-s">TECLA VERDE PARA ACEPTAR</div>`;
+}
+function credKey(k){
+  const cfg = credCfg();
+  if(T.st==="cuotas"){
+    if(/^\d$/.test(k) && k!=="0"){ const n = cfg.planes[Number(k) - 1]; if(!n) return; T.n = n; T.st = "credok"; posRender(); return; }
+    if(k==="x"){ T.st = "menu"; posRender(); } return;
+  }
+  if(T.st==="credok"){ if(k==="ok"){ posEsperar(); return; } if(k==="x"){ T.st = "menu"; posRender(); } }
+}
+async function credIniciar(){
+  if(!credCfg()){ try{ const j = await api("creditoConfig"); ST.credCfg = j.config; }catch(e){ posError(e, "tipo"); return; } }
+  const cfg = credCfg();
+  if(!cfg.activo){ posMsg(["VENTA", "CRÉDITO NO DISPONIBLE", "pos-no", "PAGUE CON DÉBITO"], "tipo"); return; }
+  T.cred = true; T.st = "cuotas"; posRender();
+}
+
+/* Mi cuenta › Crédito */
+function vCred(){
+  const C = ST.yo.credito; if(!C) return `<div class="empty">Cargando…</div>`;
+  const cfg = C.config, vig = C.lista.filter(k=>k.estado==="vigente"), pag = C.lista.filter(k=>k.estado!=="vigente");
+  const sim = ST.sim || (ST.sim = {m:"", n:cfg.planes[0]});
+  return `<div class="card"><h2>Mi crédito</h2>${cfg.activo ? "" : `<p class="cjneg"><b>El crédito está desactivado por el profesor.</b></p>`}
+      <div class="reads" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="read"><span>Cupo disponible</span><b>${clp(C.disponible)}</b></div><div class="read"><span>Deuda</span><b>${clp(C.usado)}</b></div></div>
+      <p class="tnote" style="margin-top:8px">Cupo total ${clp(cfg.cupo)} · tasa ${pct(cfg.tasa)} mensual${cfg.sinInteres1 ? " · 1 cuota sin interés" : ""} · planes: ${cfg.planes.join(", ")} cuotas</p></div>
+    <div class="card"><h2>Créditos vigentes</h2>${vig.length ? vig.map(k=>`<div class="cjr"><span><b style="color:var(--text)">${esc(k.detalle || "Compra")} · ${esc(k.comercio)}</b><small>${dmy(k.t)} · ${clp(k.capital)} en ${k.cuotas} cuota${k.cuotas===1 ? "" : "s"} de ${clp(k.cuota)} · tasa ${pct(k.tasa)}</small>
+        <small>Pagadas ${k.pagadas} de ${k.cuotas} · próxima cuota <b style="color:var(--text)">${clp(k.proxima)}</b>${k.atrasadas ? ` · <b class="cjneg">${k.atrasadas} atrasada${k.atrasadas===1 ? "" : "s"}</b>` : ""}</small></span>
+        <b>${clp(k.deuda)}<small>deuda</small></b></div>
+        <div class="cjpay cjsm" style="margin:2px 0 12px"><button class="btn primary" data-v="credCuota" data-id="${esc(k.id)}">Pagar cuota (${clp(k.proxima)})</button><button class="btn" data-v="credTodo" data-id="${esc(k.id)}">Pagar todo (${clp(k.deuda)})</button></div>`).join("") : `<div class="empty">No tienes créditos vigentes.</div>`}
+      ${pag.length ? `<p class="tnote">Pagados hace poco: ${pag.map(k=>esc(k.detalle || k.comercio)).join(", ")}</p>` : ""}</div>
+    <div class="card"><h2>Simulador</h2><p class="tnote" style="margin:0">¿Cuánto pagarías por una compra en cuotas?</p>
+      <label class="l" for="csM">Monto de la compra</label><input type="text" inputmode="numeric" id="csM" value="${esc(sim.m)}" placeholder="Ej.: 12000" autocomplete="off">
+      <label class="l">Cuotas</label><div class="cjpay cjsm">${cfg.planes.map(n=>`<button class="btn${Number(sim.n)===n ? " on" : ""}" data-v="credSimN" data-n="${n}">${n}</button>`).join("")}</div>
+      <div id="csR">${simRes(cfg, sim)}</div></div>
+    <button class="btn wide" data-v="home">Volver</button>`;
+}
+
+/* Profesor › Crédito */
+function credProfCard(){
+  const C = ST.prof && ST.prof.credito; if(!C) return "";
+  const cfg = C.config, deuda = C.lista.reduce((s, k)=>s + k.deuda, 0);
+  return `<div class="card"><h2>Crédito en cuotas</h2>
+    <div class="field switch" style="padding:0"><span class="lb" style="margin:0">Crédito activo</span><button class="tog${cfg.activo ? " on" : ""}" data-v="credAct" aria-label="Crédito activo"></button></div>
+    <div class="reads" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
+      <div><label class="l" for="ccT">Tasa mensual (%)</label><input type="text" inputmode="decimal" id="ccT" value="${String(cfg.tasa).replace(".", ",")}"></div>
+      <div><label class="l" for="ccC">Cupo por estudiante</label><input type="text" inputmode="numeric" id="ccC" value="${cfg.cupo}"></div></div>
+    <label class="l" for="ccP">Planes de cuotas (separados por coma)</label><input type="text" id="ccP" value="${cfg.planes.join(", ")}">
+    <div class="field switch" style="padding:0;margin-top:8px"><span class="lb" style="margin:0">1 cuota sin interés</span><button class="tog${cfg.sinInteres1 ? " on" : ""}" data-v="credSin" aria-label="1 cuota sin interés"></button></div>
+    <div class="acts"><button class="btn primary" data-v="credGuardar">Guardar reglas</button></div>
+    <h2 style="margin-top:14px">Créditos vigentes</h2><p class="tnote" style="margin:0 0 6px">${C.lista.length} crédito${C.lista.length===1 ? "" : "s"} · deuda total ${clp(deuda)}</p>
+    ${C.lista.slice(0, 60).map(k=>`<div class="cjr"><span><b style="color:var(--text)">${esc(k.nombre)}</b><small>${esc(k.detalle || "Compra")} en ${esc(k.comercio)} · cuota ${k.pagadas}/${k.cuotas} de ${clp(k.cuota)}${k.atrasadas ? ` · <b class="cjneg">${k.atrasadas} atrasada${k.atrasadas===1 ? "" : "s"}</b>` : ""}</small></span><b>${clp(k.deuda)}</b></div>`).join("")}
+    <div class="acts"><button class="btn" data-v="credCobrar">Cobrar la cuota del mes a todos</button></div>
+    <p class="tnote">Descuenta la próxima cuota del saldo de cada estudiante con crédito. A quien no le alcance, la cuota le queda atrasada.</p></div>`;
+}
+function simRes(cfg, sim){
+  const sp = cjInt(sim.m) > 0 ? planCredito(cjInt(sim.m), tasaPlan(cfg, Number(sim.n)), Number(sim.n)) : null;
+  if(!sp) return "";
+  return `<div style="margin-top:10px"><div class="cjr"><span>Valor cuota</span><b>${clp(sp.cuota)}</b></div><div class="cjr"><span>Costo total</span><b>${clp(sp.total)}</b></div><div class="cjr"><span>Intereses</span><b>${clp(sp.interes)}</b></div><div class="cjr"><span>CAE aproximada</span><b>${pct(sp.cae)}</b></div></div>
+        <p class="tnote">La CAE (carga anual equivalente) resume en un porcentaje anual cuánto te cuesta el crédito. Aquí se calcula solo con la tasa de interés.</p>`;
+}
+
 /* ---------- datos ---------- */
 function refrescarYo(cb){ api("yo").then(j=>{ ST.yo = j; if(cb) cb(); else if(ST.tab==="app" && ST.v==="home") render(); }).catch(fallo); }
 function cargarDir(cb){ api("directorio").then(j=>{ ST.dir = j.lista; if(cb) cb(); }).catch(fallo); }
@@ -1041,7 +1129,7 @@ function render(){
   if(ST.tab==="pos"){ posRender(); return; }
   $("#posFS").hidden = true;
   if(ST.tab==="prof"){ $("#cjBody").innerHTML = vProf(); return; }
-  const V = {home:vHome, cobrar:vCobrar, pagar:vPagar, transf:vTransf, giro:vGiro, tarj:vTarj, seg:vSeg, comp:vComp};
+  const V = {cred:vCred, home:vHome, cobrar:vCobrar, pagar:vPagar, transf:vTransf, giro:vGiro, tarj:vTarj, seg:vSeg, comp:vComp};
   $("#cjBody").innerHTML = (V[ST.v] || vHome)();
 }
 function irA(v){ ST.v = v; if(v==="home"){ ST.m = ST.g = ST.filtro = ""; ST.dest = null; ST.pago = null; if(ST.cobro && ST.cobro.estado!=="pendiente") ST.cobro = null; } render(); }
@@ -1060,6 +1148,7 @@ $("#cjTab").onclick = e=>{ const b = e.target.closest("[data-c]"); if(!b) return
   if(c==="prof"){ ST.prof = null; cargarProf(); cargarActs(()=>{ if(ST.tab==="prof") render(); }); } if(c==="pos" && !ST.dir) cargarDir(); if(c==="app"){ ST.v = "home"; refrescarYo(); }
   render(); };
 $("#cjBody").addEventListener("input", e=>{ const id = e.target.id;
+  if(id==="csM"){ ST.sim.m = e.target.value; const r = $("#csR"); if(r) r.innerHTML = simRes(ST.yo.credito.config, ST.sim); }
   if(id==="bkM") ST.m = e.target.value; if(id==="bkG") ST.g = e.target.value;
   if(id==="bkF"){ ST.filtro = e.target.value; const yo = ST.yo.perfil.id, f = ST.filtro.trim().toLowerCase();
     $("#bkL").innerHTML = (ST.dir || []).filter(x=>x.id!==yo && (!f || (x.nombre + " " + x.curso).toLowerCase().indexOf(f) >= 0)).slice(0, 40)
@@ -1097,6 +1186,21 @@ async function clicV(b){
     case "pagar": ST.pago = null; irA("pagar"); return;
     case "transf": irA("transf"); if(!ST.dir) cargarDir(()=>{ if(ST.v==="transf") render(); }); return;
     case "giro": case "tarj": case "seg": irA(v); return;
+    case "cred": irA("cred"); refrescarYo(()=>{ if(ST.v==="cred") render(); }); return;
+    case "credSimN": ST.sim.n = Number(b.dataset.n); render(); return;
+    case "credCuota": case "credTodo": { const k = ST.yo.credito.lista.find(x=>x.id===id); if(!k) return; const todo = v==="credTodo", mm = todo ? k.deuda : k.proxima;
+      if(mm > ST.yo.perfil.saldo){ toast("Saldo insuficiente"); return; }
+      aprobar(todo ? `Pagar toda la deuda (${clp(mm)}) de ${esc(k.detalle || k.comercio)}` : `Pagar la cuota ${k.pagadas + 1} de ${k.cuotas} (${clp(mm)})`, async pc=>{
+        const j = await api(todo ? "creditoPrepagar" : "creditoPagarCuota", {id, pc}); closeSheet(); toast(`Pagaste ${clp(j.pagado)}`); refrescarYo(()=>{ if(ST.v==="cred") render(); }); });
+      return; }
+    case "credAct": case "credSin": b.classList.toggle("on"); return;
+    case "credGuardar": { const btnA = document.querySelector('[data-v="credAct"]'), btnS = document.querySelector('[data-v="credSin"]');
+      const cfg = {activo:btnA.classList.contains("on"), sinInteres1:btnS.classList.contains("on"), tasa:Number(String($("#ccT").value).replace(",", ".")) || 0, cupo:cjInt($("#ccC").value), planes:$("#ccP").value};
+      try{ await api("profCreditoConfig", cfg); toast("Reglas del crédito guardadas"); cargarProf(); }catch(e){ fallo(e); } return; }
+    case "credCobrar": aprobar("Cobrar la cuota del mes a todos los créditos vigentes", async pc=>{
+        const j = await api("profCobrarCuotas", {pc}); closeSheet();
+        cjAviso("Cuotas cobradas", `Se cobraron ${j.cobradas} cuota${j.cobradas===1 ? "" : "s"} por ${clp(j.total)}.${j.impagas ? ` ${j.impagas===1 ? "1 cuota quedó atrasada" : j.impagas + " cuotas quedaron atrasadas"} por falta de saldo: ${esc(j.impagos.join(", "))}.` : ""}`); cargarProf(); });
+      return;
     case "dest": ST.dest = id; render(); return;
     case "anular": try{ await api("cobroAnular", {codigo:b.dataset.cod}); toast("Código anulado"); refrescarYo(); }catch(e){ fallo(e); } return;
     case "cobroOk": { const m = cjInt(ST.m); if(m <= 0){ toast("Escribe el monto"); return; }
