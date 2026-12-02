@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f7a5c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BancoEstafo">
+<title>BancoEstafo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap">
+<style>
+/* Diseño: dispositivo de bolsillo retro (hermano de FisicApp). Carcasa azul con lente y LEDs arriba,
+   pantalla tipo papel cuadriculado dentro de un marco y botones "físicos" abajo (Inicio, Datos, Ajustes). */
+:root{
+  --case:#2457c5; --case-dk:#163b8c; --case-hi:#5b8ff0; --bezel:#ece6df; --bezel-dk:#c9c1b8; --ink:#1a1a22;
+  --bg:#fbf4dc; --surface:#ffffff; --surface2:#f5edd2; --text:#221d0f; --muted:#6b6049; --line:#d8cca6;
+  --accent:#e0531f; --accent-soft:#fde2d3; --accent-ink:#ffffff; --ok:#1f9d55; --warn:#c96a12; --danger:#c42b2b; --curve:#2457c5;
+  --yellow:#ffcf33; --lcd:#161a2e; --lcd-text:#ffd47a; --lcd-dim:#8f8058;
+  --head:"Chakra Petch",system-ui,-apple-system,"Segoe UI",sans-serif; --body:"Chakra Petch",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --pix:"Silkscreen","Chakra Petch",monospace; --math:"Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif;
+  --shadow:0 3px 0 var(--ink);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --case:#163474; --case-dk:#0c1e4a; --case-hi:#2b4d9c; --bezel:#2b2a30; --bezel-dk:#1c1b20; --ink:#000000;
+    --bg:#17150d; --surface:#232015; --surface2:#2d291b; --text:#f6ecd0; --muted:#b9ac88; --line:#4b432b;
+    --accent:#ff8b52; --accent-soft:#3e2618; --accent-ink:#1a0c04; --ok:#46d083; --warn:#ffad5c; --danger:#ff7a7a; --curve:#7fb0ff; color-scheme:dark; }
+}
+:root[data-theme="dark"]{ --case:#163474; --case-dk:#0c1e4a; --case-hi:#2b4d9c; --bezel:#2b2a30; --bezel-dk:#1c1b20; --ink:#000000;
+  --bg:#17150d; --surface:#232015; --surface2:#2d291b; --text:#f6ecd0; --muted:#b9ac88; --line:#4b432b;
+  --accent:#ff8b52; --accent-soft:#3e2618; --accent-ink:#1a0c04; --ok:#46d083; --warn:#ffad5c; --danger:#ff7a7a; --curve:#7fb0ff; color-scheme:dark; }
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(120% 70% at 20% 0%, var(--case-hi) 0%, var(--case) 45%, var(--case-dk) 100%) var(--case);color:var(--text);
+  font-family:var(--body);font-size:17px;line-height:1.45;display:flex;flex-direction:column;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:var(--head);margin:0;text-wrap:balance}
+button{font-family:var(--head);font-size:15px;border:0;cursor:pointer;color:inherit;background:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+input,textarea{-webkit-user-select:text;user-select:text}
+[hidden]{display:none!important}
+
+/* ---------- carcasa: parte superior ---------- */
+.top{flex:0 0 auto;display:flex;align-items:center;gap:10px;position:relative;
+  padding:calc(8px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 12px max(12px,env(safe-area-inset-left,0px));min-height:74px;
+  border-bottom:3px solid var(--case-dk);box-shadow:0 2px 0 rgba(255,255,255,.18)}
+.ib{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:0 0 auto;background:rgba(0,0,0,.18);box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+.ib:active{transform:translateY(1px);box-shadow:none}
+.ib svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.lens{width:54px;height:54px;border-radius:50%;flex:0 0 auto;background:#fff;border:3px solid var(--ink);display:grid;place-items:center;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+.lens i{width:40px;height:40px;border-radius:50%;border:2px solid var(--ink);
+  background:radial-gradient(circle at 34% 30%, #fff6dc 0 12%, #ffd36b 24%, #f0902a 58%, #a3470b 100%);transition:filter .3s, box-shadow .3s;filter:saturate(.55) brightness(.8)}
+.lens.on i{filter:none;animation:glow 1.8s ease-in-out infinite}
+@keyframes glow{0%,100%{box-shadow:0 0 6px 1px rgba(255,200,90,.6)}50%{box-shadow:0 0 16px 5px rgba(255,200,90,.95)}}
+.leds{display:flex;gap:6px;align-self:flex-start;margin-top:4px;flex:0 0 auto}
+.led{width:13px;height:13px;border-radius:50%;border:2px solid var(--ink);opacity:.38;transition:opacity .15s, box-shadow .15s}
+.led.r{background:#ff4b4b}.led.y{background:var(--yellow)}.led.g{background:#45e07f}
+.led.on{opacity:1;box-shadow:0 0 8px 2px currentColor}
+.led.r.on{color:#ff6b6b}.led.y.on{color:#ffd84d}.led.g.on{color:#5dff9a}
+.brand{flex:1;min-width:0;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.brand h1{font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}
+.brand small{display:block;font-family:var(--pix);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- marco de la pantalla ---------- */
+main{flex:1;min-height:0;position:relative;margin:12px max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));
+  background:var(--bezel);border:3px solid var(--ink);border-radius:14px 14px 14px 46px;box-shadow:0 4px 0 rgba(0,0,0,.3), inset 0 -4px 0 var(--bezel-dk)}
+main::before{content:"";position:absolute;top:7px;left:50%;width:9px;height:9px;margin-left:-14px;border-radius:50%;background:#ff4b4b;border:1.5px solid var(--ink);
+  box-shadow:16px 0 0 -1.5px #ff4b4b, 16px 0 0 0 var(--ink)}
+.scr{position:absolute;inset:22px 12px 16px 12px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 12px 20px;
+  border:3px solid var(--ink);border-radius:6px 6px 6px 30px;
+  background:linear-gradient(rgba(36,87,197,.06) 1px, transparent 1px) 0 0/18px 18px, linear-gradient(90deg, rgba(36,87,197,.06) 1px, transparent 1px) 0 0/18px 18px, var(--bg)}
+@media (min-width:760px){ .scr{padding-left:max(20px,calc(50% - 360px));padding-right:max(20px,calc(50% - 360px))} }
+.card{background:var(--surface);border:2px solid var(--ink);border-radius:12px;padding:14px;box-shadow:var(--shadow);margin-bottom:14px}
+.card h2{font-size:17px;font-weight:700;margin-bottom:6px}
+.card p{margin:6px 0;color:var(--muted)}
+.card p b,.card li b{color:var(--text)}
+.card ol,.card ul{margin:6px 0;padding-left:22px;color:var(--muted)}
+.card li{margin:4px 0}
+
+/* ---------- carcasa: botones inferiores ---------- */
+.hw{flex:0 0 auto;display:flex;align-items:center;gap:12px;
+  padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.hw .home-b{width:50px;height:50px;border-radius:50%;background:#26262e;border:3px solid var(--ink);box-shadow:0 4px 0 rgba(0,0,0,.45), inset 0 3px 0 rgba(255,255,255,.12);display:grid;place-items:center;flex:0 0 auto}
+.hw .home-b svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.hw .pill{flex:1;max-width:170px;height:40px;border-radius:99px;border:3px solid var(--ink);font-family:var(--pix);font-size:12px;letter-spacing:.04em;text-transform:uppercase;
+  box-shadow:0 4px 0 rgba(0,0,0,.45), inset 0 3px 0 rgba(255,255,255,.3);color:var(--ink)}
+.hw .pill.p1{background:#ff9a5c}.hw .pill.p2{background:var(--yellow)}
+.hw button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.45)}
+.hw button.on{outline:3px solid #fff;outline-offset:2px}
+.hw .grille{margin-left:auto;display:flex;flex-direction:column;gap:5px;flex:0 0 auto}
+.hw .grille i{display:block;width:34px;height:4px;border-radius:2px;background:var(--case-dk);box-shadow:inset 0 1px 1px rgba(0,0,0,.4)}
+
+/* ---------- inicio ---------- */
+.home{min-height:100%;display:flex;flex-direction:column;gap:0;max-width:640px;margin:0 auto}
+.boot{font-family:var(--pix);font-size:12px;letter-spacing:.05em;color:var(--muted);text-transform:uppercase;margin:0}
+.boot::after{content:"_";animation:blink 1s steps(1) infinite;margin-left:2px}
+@keyframes blink{50%{opacity:0}}
+.dexsec{margin:14px 2px 8px!important}
+.dexgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:600px){ .dexgrid{grid-template-columns:repeat(3,1fr)} }
+.dex{display:flex;flex-direction:column;align-items:center;gap:1px;text-align:center;padding:12px 8px 10px;min-width:0;
+  background:var(--surface);color:var(--text);border:2px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink)}
+.dex:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.dex .ic{width:68px;height:68px;border-radius:14px;background:var(--lcd);border:2px solid var(--ink);display:grid;place-items:center;margin-bottom:5px}
+.dex .ic svg{width:40px;height:40px;stroke:var(--lcd-text);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dex .ic svg .f{fill:var(--lcd-text);stroke:none}
+.dex.cam .ic{background:var(--accent)}
+.dex.cam .ic svg{stroke:#fff}
+.dex.cam .ic svg .f{fill:#fff}
+.dex em{font-style:normal;font-family:var(--pix);font-size:10px;color:var(--muted);letter-spacing:.06em}
+.dex b{font-family:var(--head);font-size:17px;font-weight:700;line-height:1.1}
+.dex small{color:var(--muted);font-size:12.5px;line-height:1.25;margin-top:2px}
+
+/* ---------- visor ---------- */
+#s-alt,#s-pend,#s-area{display:flex;flex-direction:column;gap:8px;padding:8px}
+#s-alt{overflow:hidden}
+.view{position:relative;flex:1;min-height:240px;border-radius:6px;overflow:hidden;background:#0d1412;border:2px solid var(--ink)}
+.view video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.tview{flex:1 0 230px;background:var(--surface2)}
+.fview{flex:none;height:min(58vh,540px);min-height:260px}
+.zview{flex:none;height:250px;min-height:0;margin-top:8px;background:var(--surface2)}
+.zview canvas{touch-action:manipulation}
+.vmsg{position:absolute;left:12px;right:12px;top:88px;color:var(--lcd-text);background:rgba(10,14,28,.85);border:1px solid var(--lcd-dim);border-radius:6px;padding:8px 10px;font-size:14px;text-align:center}
+.vmsg:empty{display:none}
+.ovl{position:absolute;left:8px;right:8px;bottom:8px;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;z-index:3}
+.ovl .btn{min-height:52px;font-size:14px;background:rgba(245,245,245,.95);color:#1a1a22;border-color:#1a1a22}
+.ovl .btn.primary{background:var(--accent);color:#fff}
+.ovl .btn.on{background:var(--yellow);color:#1a1a22}
+.activate{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;color:var(--lcd-text);z-index:4;
+  background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px), var(--lcd)}
+.activate b{font-family:var(--pix);font-size:15px;letter-spacing:.04em;text-transform:uppercase}
+.activate p{margin:0;color:#e6d7b0;font-size:15px;max-width:320px}
+.mhint{position:absolute;left:10px;right:10px;bottom:10px;text-align:center;z-index:2;pointer-events:none}
+.mhint span{display:inline-block;background:rgba(10,14,28,.85);color:var(--lcd-text);border:1px solid var(--lcd-dim);border-radius:6px;padding:6px 10px;font-size:13.5px;line-height:1.3}
+.mhint span:empty{display:none}
+.reads{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;flex:0 0 auto}
+.reads.n4{grid-template-columns:repeat(4,1fr)}
+.read{background:var(--lcd);color:var(--lcd-text);border:2px solid var(--ink);border-radius:8px;padding:6px 4px;text-align:center;min-width:0;box-shadow:inset 0 0 0 2px rgba(255,212,122,.08)}
+.read span{display:block;font-family:var(--pix);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--lcd-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.read b{display:block;font-family:var(--head);font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 8px rgba(255,212,122,.35)}
+.reads.n4 .read b{font-size:17px}
+.reads.n4 .read span,#tReads .read span{font-size:9px;letter-spacing:.02em}
+#arP,#arA{font-size:15px}
+.regbar .t small{display:block;font-family:var(--pix);font-size:10px;letter-spacing:.04em;text-transform:uppercase}
+.read.tap{cursor:pointer;font-family:var(--body);box-shadow:0 3px 0 var(--ink)}
+.read.tap:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.read.tap i{display:block;font-style:normal;font-family:var(--pix);font-size:10px;letter-spacing:.04em;color:var(--ink);background:var(--yellow);border-radius:4px;margin:3px 6px 0;padding:1px 0;text-transform:uppercase}
+
+/* ---------- controles ---------- */
+.btn{min-height:50px;border-radius:10px;background:var(--surface);border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink);font-weight:700;font-size:15px;color:var(--text);
+  display:flex;align-items:center;justify-content:center;gap:7px;padding:4px 12px;text-align:center;line-height:1.15;cursor:pointer}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--danger)}
+.btn.on{background:var(--yellow);color:#1a1a22}
+.btn:disabled{opacity:.45}
+.btn.wide{width:100%}
+.btn.big{min-height:60px;font-size:17px}
+.btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.acts{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:12px}
+.azg{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
+.azg .btn{min-height:52px;font-size:17px}
+.seg{display:flex;background:var(--lcd);border:2px solid var(--ink);border-radius:10px;padding:3px;gap:3px;flex:0 0 auto}
+.seg button{flex:1;min-height:38px;border-radius:7px;font-size:14px;font-weight:700;color:var(--lcd-dim);line-height:1.1}
+.seg button.on{background:var(--lcd-text);color:var(--lcd)}
+.seg.g{margin-top:8px}
+label.l{display:block;font-family:var(--pix);font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px}
+input[type=text],textarea{width:100%;border-radius:8px;border:2px solid var(--ink);background:var(--surface2);color:var(--text);font-family:var(--body);font-size:17px;padding:10px 12px}
+input[type=text]{height:46px}
+textarea{min-height:70px;resize:vertical}
+.field{padding:12px 0;border-bottom:1px dashed var(--line)}
+.field:last-child{border-bottom:0}
+.field .lb{display:block;font-family:var(--head);font-weight:700;font-size:15px;margin-bottom:8px}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.switch .lb{margin:0}
+.tog{width:54px;height:30px;border-radius:99px;background:var(--surface2);border:2px solid var(--ink);position:relative;flex:0 0 auto}
+.tog::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid var(--ink);transition:transform .15s}
+.tog.on{background:var(--accent)}
+.tog.on::after{transform:translateX(24px)}
+.tnote{margin:0;color:var(--muted);font-size:14px;line-height:1.4}
+.tnote b{color:var(--text)}
+.lnk{font-family:var(--body);font-size:inherit;font-weight:700;color:var(--accent);padding:0;border-bottom:2px dotted var(--accent)}
+
+/* ---------- ecuaciones ---------- */
+.eq{font-family:var(--math);font-size:19px;line-height:1.5;color:var(--text);background:var(--surface2);border:2px solid var(--ink);border-radius:8px;padding:8px 12px;margin:10px 0 4px;overflow-x:auto;-webkit-user-select:text;user-select:text}
+.eq > div{padding:3px 0}
+.eq i{font-style:italic}
+.eq b{font-family:var(--head);color:var(--accent)}
+.eq .r2{font-size:16px;color:var(--muted);margin-top:2px}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 3px;line-height:1.25}
+.fr > span{padding:0 3px}
+.fr > span:last-child{border-top:1.5px solid currentColor}
+.facts{margin:8px 0 0!important;padding-left:20px}
+.facts li{margin:5px 0;color:var(--text)}
+.facts li.muted{color:var(--muted);font-size:14px}
+
+/* ---------- listas y tablas ---------- */
+.reglist{display:flex;flex-direction:column;gap:10px}
+.regitem{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface);border:2px solid var(--ink);border-radius:12px;padding:10px 12px;box-shadow:var(--shadow);color:var(--text)}
+.regitem:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.regitem .ic{width:44px;height:44px;border-radius:8px;background:var(--lcd);border:2px solid var(--ink);display:grid;place-items:center;flex:0 0 auto}
+.regitem .ic svg{width:24px;height:24px;stroke:var(--lcd-text);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.regitem .ic svg .f{fill:var(--lcd-text);stroke:none}
+.regitem .tx{flex:1;min-width:0}
+.regitem em{display:block;font-style:normal;font-family:var(--pix);font-size:10.5px;color:var(--muted);letter-spacing:.06em}
+.regitem b{display:block;font-family:var(--head);font-weight:700;font-size:16.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.regitem small{display:block;color:var(--muted);font-size:14px}
+.sect{font-family:var(--pix);font-size:12px!important;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:20px 2px 10px!important}
+.empty{text-align:center;color:var(--muted);padding:20px 12px}
+.tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:4px}
+.tbl{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums;min-width:560px}
+.tbl.sm{min-width:0}
+.tbl th,.tbl td{padding:8px 6px;border-bottom:1px dashed var(--line);text-align:left;vertical-align:top;white-space:nowrap}
+.tbl th{font-family:var(--head);font-size:13px;font-weight:700;color:var(--lcd-text);background:var(--lcd)}
+.tbl th:first-child{border-radius:6px 0 0 6px}.tbl th:last-child{border-radius:0 6px 6px 0}
+.tbl td.n{font-family:var(--head);font-weight:700}
+.tbl td.note{color:var(--muted);font-size:14px;min-width:140px;white-space:normal}
+.tbl tbody tr{cursor:pointer}
+.tbl tbody tr:nth-child(even){background:var(--surface2)}
+.tbl tbody tr.sel{background:var(--accent-soft)}
+.tbl tfoot td{font-weight:700;border-bottom:0}
+.muted{color:var(--muted)}
+.hint{display:block;color:var(--muted);font-size:13.5px;margin-top:8px;text-align:center}
+.photo{width:100%;border-radius:8px;border:2px solid var(--ink);display:block;margin:8px 0;background:var(--surface2)}
+
+/* ---------- hoja modal ---------- */
+.sheet{position:fixed;inset:0;z-index:40;background:rgba(5,8,20,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet .box{width:100%;max-width:520px;background:var(--surface);border:3px solid var(--ink);border-bottom:0;border-top:12px solid var(--case);border-radius:18px 18px 0 0;max-height:92%;overflow-y:auto;
+  padding:16px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet h2{font-size:20px;font-weight:700;margin-bottom:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (min-width:600px){ .sheet{align-items:center} .sheet .box{border-radius:18px;border-bottom:3px solid var(--ink)} }
+
+.sim{position:fixed;right:10px;top:90px;z-index:35;background:var(--surface);border:2px solid var(--ink);border-radius:10px;padding:10px;width:230px;box-shadow:var(--shadow);font-size:13px}
+.sim label{display:flex;justify-content:space-between;color:var(--muted)}
+.sim input{width:100%}
+.toast{position:fixed;left:50%;top:calc(96px + env(safe-area-inset-top,0px));transform:translate(-50%,-12px);background:var(--lcd);color:var(--lcd-text);border:2px solid var(--ink);
+  padding:10px 16px;border-radius:8px;font-family:var(--head);font-weight:600;font-size:14.5px;opacity:0;pointer-events:none;transition:all .2s;z-index:60;max-width:90vw;text-align:center;box-shadow:0 3px 0 var(--ink)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.regbar{display:flex;align-items:center;gap:6px;background:var(--surface);border:2px solid var(--ink);border-radius:10px;padding:5px 5px 5px 12px;min-height:50px}
+.regbar .t{flex:1;min-width:0;font-size:15px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.regbar .t b{color:var(--text)}
+.regbar .btn{min-height:38px;font-size:14px;padding:4px 10px}
+.rxpad{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;height:min(40vh,290px);margin:10px 0;border:3px solid var(--ink);border-radius:16px;
+  background:var(--lcd);color:var(--lcd-text);box-shadow:0 4px 0 var(--ink);touch-action:manipulation;padding:16px;text-align:center;-webkit-user-select:none;user-select:none}
+.rxpad b{font-family:var(--head);font-size:36px;line-height:1.1}
+.rxpad span{font-family:var(--body);font-size:15px;opacity:.92;max-width:300px}
+.rxpad.wait{background:#c42b2b;color:#fff}.rxpad.go{background:#1f9d55;color:#fff}.rxpad.neutral{background:#3a3f55;color:#fff}
+.rxpad.res{background:var(--case);color:#fff}.rxpad.early{background:var(--yellow);color:#1a1a22}
+.row{display:flex;gap:8px;align-items:center}.row input{flex:1;min-width:0}.row .btn{flex:0 0 auto;min-height:46px}
+.catg{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+.catg .btn{flex-direction:column;gap:0;min-height:58px}
+.cnt{font-family:var(--pix);font-size:11px;color:var(--accent)}
+.xt{max-height:52vh;overflow:auto;border:2px solid var(--ink);border-radius:8px}
+.xtbl{min-width:0}
+.xtbl th{position:sticky;top:0;z-index:1;cursor:pointer;border-radius:0!important}
+.xtbl td{cursor:pointer}
+.xtbl td.fx{color:var(--curve);font-weight:600}
+.xtbl tr.hl td{background:var(--accent-soft)!important}
+.xtbl tr.hl td.n{box-shadow:inset 4px 0 0 var(--accent)}
+.fxm{color:var(--yellow);font-style:italic}
+.er{color:var(--danger)}
+.chips{margin-top:10px}
+.chips .cr{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:2px 0 6px;scrollbar-width:thin}
+.chip{flex:0 0 auto;white-space:nowrap}
+.chip{font-family:var(--body);font-size:14px;padding:6px 11px;min-height:34px;border:1.5px solid var(--ink);border-radius:99px;background:var(--surface2);color:var(--text)}
+.chip.col{background:var(--accent-soft);font-weight:700}
+.chip:active{transform:translateY(1px)}
+.xres{margin-top:12px;padding:12px;border:2px solid var(--ink);border-radius:10px;background:var(--surface2)}
+.xres.err{border-color:var(--danger);color:var(--text)}
+.xval{font-family:var(--head);font-size:30px;font-weight:700;color:var(--accent);line-height:1.15;word-break:break-word}
+.canon{font-family:var(--math);font-size:16px;color:var(--text)}
+.xcalc{display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px dashed var(--line);cursor:pointer}
+.xcalc:last-child{border-bottom:0}
+.xcalc .e{flex:1;min-width:0;font-size:15px;color:var(--text);word-break:break-word}
+.xcalc .v{font-family:var(--head);font-weight:700;color:var(--accent);white-space:nowrap}
+.xcalc .x{width:34px;height:34px;border-radius:8px;border:1.5px solid var(--ink);font-size:18px;line-height:1;flex:0 0 auto;color:var(--muted)}
+
+/* ---------- Caja NFC: terminal de pago genérico y banco ficticio (dinero ficticio) ---------- */
+.cjsim{text-align:center;font-family:var(--pix);font-size:11px!important;letter-spacing:.04em;color:var(--accent)!important;margin:0 0 8px!important}
+.cjamt{padding:10px 12px!important;text-align:right!important}
+.cjamt b{display:block;font-size:clamp(34px,11vw,48px);line-height:1.1;overflow-wrap:anywhere}
+.cjc{text-align:center}
+.cjwave{position:relative;height:170px;display:grid;place-items:center}
+.cjwave span{position:absolute;width:80px;height:80px;border-radius:50%;border:3px solid var(--accent);opacity:0;animation:cjp 2s infinite ease-out}
+.cjwave span:nth-child(2){animation-delay:.66s}.cjwave span:nth-child(3){animation-delay:1.33s}
+.cjwave svg{position:relative;width:72px;height:72px;stroke:var(--text);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+@keyframes cjp{from{transform:scale(.6);opacity:.9}to{transform:scale(2.2);opacity:0}}
+.cjpay{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.cjpay .btn{flex:1 1 140px;padding:0 10px}
+.cjsm .btn{flex:1 1 auto;min-height:40px;font-size:13px}
+.cjr{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}.cjr:last-child{border-bottom:0}
+.cjr span{color:var(--muted)}.cjr>b{text-align:right;white-space:nowrap}.cjr small{display:block;color:var(--muted);font-size:13px;font-weight:400}
+.cjv{position:relative;overflow:hidden}
+.cjv::after{content:"SIMULACIÓN · DINERO FICTICIO";position:absolute;inset:0;display:grid;place-items:center;transform:rotate(-22deg);font-family:var(--pix);font-size:20px;color:var(--accent);opacity:.14;pointer-events:none;text-align:center}
+.cjok{width:60px;height:60px;border-radius:50%;margin:4px auto 6px;display:grid;place-items:center;font-size:32px;font-weight:700;color:#fff;background:var(--ok);border:2px solid var(--ink)}
+.cjneg{color:var(--danger)}.cjpos{color:var(--ok)}
+.cjmsg{margin-top:10px;padding:10px 12px;border-radius:8px;border:2px solid var(--ink);font-weight:700}.cjmsg.ok{color:var(--ok)}.cjmsg.no{color:var(--danger)}
+.cjdots{display:flex;justify-content:center;gap:14px;margin:18px 0 6px}.cjdots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink)}.cjdots i.on{background:var(--accent)}
+.cjerr{min-height:22px;text-align:center;color:var(--danger)!important;font-weight:700;margin:4px 0!important}
+.cjpad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}.cjpad .btn{min-height:54px;font-size:21px}
+.cjcode{font-family:var(--pix);font-size:34px;letter-spacing:.15em;margin:6px 0}
+.bk-hd{display:flex;align-items:center;gap:10px;margin-bottom:10px}.bk-hd b{font-size:20px;display:block;line-height:1.15}
+.bk-logo svg{width:42px;height:42px;display:block}
+.bk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}.bk-grid .btn{min-height:60px}
+/* terminal */
+.pos{max-width:360px;margin:0 auto;background:linear-gradient(180deg,#3b3e46,#1c1e23);border:2px solid var(--ink);border-radius:30px 30px 22px 22px;padding:12px 14px 18px;box-shadow:0 4px 0 var(--ink),inset 0 2px 0 rgba(255,255,255,.14)}
+.pos-slot{height:8px;margin:2px 36px 12px;border-radius:4px;background:#0b0c0f;box-shadow:inset 0 2px 3px #000}
+.pos-scr{background:#edf1f4;border:3px solid #0b0c0f;border-radius:10px;min-height:200px;color:#14171d;display:flex;flex-direction:column;overflow:hidden}
+.pos-bar{display:flex;justify-content:space-between;gap:6px;align-items:center;background:#2b3442;color:#e9eef5;font-size:11px;padding:3px 8px;font-family:var(--pix);letter-spacing:.03em;white-space:nowrap;overflow:hidden}
+.pos-body{flex:1;padding:10px 12px;font-family:var(--head);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:3px}
+.pos-t{font-family:var(--pix);font-size:12px;letter-spacing:.04em;color:#3a4352;border-bottom:1.5px solid #c6ced8;padding-bottom:4px;margin-bottom:4px;align-self:stretch}
+.pos-big{font-size:32px;font-weight:700;line-height:1.1}
+.pos-mid{font-size:21px;font-weight:700;line-height:1.15}
+.pos-code{letter-spacing:.18em;font-family:var(--pix);font-size:26px}
+.pos-s{font-size:13px;font-weight:600;color:#4b5462}
+.pos-menu{text-align:left;font-size:18px;font-weight:700;line-height:1.75;align-self:flex-start;padding-left:10px}
+.pos-menu span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:5px;background:#2b3442;color:#fff;font-size:14px;margin-right:6px}
+.pos-ok{color:#1b7f3b}.pos-no{color:#b3261e}
+.pos-cl{width:52px;height:32px;fill:none;stroke:#14171d;stroke-width:2.6;stroke-linecap:round;margin:6px 0}
+.pos-blink{animation:cjb 1s steps(2) infinite}@keyframes cjb{50%{opacity:.25}}
+.pos-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.pos-keys button,.pos-fn button{min-height:46px;border-radius:10px;font-size:20px;font-weight:700;border:1.5px solid #0b0c0f;box-shadow:0 3px 0 #0b0c0f}
+.pos-keys button{background:linear-gradient(#f4f5f7,#c7cad1);color:#15171b}
+.pos-keys button:active,.pos-fn button:active{transform:translateY(2px);box-shadow:0 1px 0 #0b0c0f}
+.pos-fn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.pos-fn .r{background:#d6392a;color:#fff}.pos-fn .y{background:#f1c232;color:#15171b}.pos-fn .g{background:#2f9e44;color:#fff;font-size:24px}
+.posfs{position:fixed;inset:0;z-index:30;background:radial-gradient(120% 70% at 50% 0%,#3a3f4a,#15171b);display:flex;flex-direction:column;
+  padding:calc(6px + env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+.posfs-top{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#cfd5de;font-family:var(--pix);font-size:11px;letter-spacing:.04em;padding:0 4px 6px}
+.posfs-top button{min-height:36px;padding:0 12px;border-radius:8px;background:rgba(255,255,255,.1);color:#fff;font-size:13px;border:1.5px solid rgba(255,255,255,.25)}
+.posfs .pos{flex:1;min-height:0;max-width:560px;width:100%;display:flex;flex-direction:column;position:relative}
+.posfs .pos-scr{flex:1;min-height:0}
+.posfs .pos-body{overflow:auto;gap:clamp(3px,.8vh,8px)}
+.posfs .pos-big{font-size:clamp(32px,6.2vh,60px)}
+.posfs .pos-mid{font-size:clamp(21px,3.6vh,34px)}
+.posfs .pos-code{font-size:clamp(26px,5vh,44px)}
+.posfs .pos-s{font-size:clamp(13px,1.9vh,17px)}
+.posfs .pos-t{font-size:clamp(12px,1.7vh,15px)}
+.posfs .pos-menu{font-size:clamp(18px,3.2vh,28px)}
+.posfs .pos-menu span{width:clamp(24px,3.6vh,34px);height:clamp(24px,3.6vh,34px);font-size:clamp(14px,2.2vh,20px)}
+.posfs .pos-keys button,.posfs .pos-fn button{min-height:clamp(46px,7.4vh,78px);font-size:clamp(20px,3.2vh,30px)}
+.pos-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:6px}
+.pos-chips button{min-height:40px;padding:0 12px;border-radius:8px;background:#2b3442;color:#fff;font-size:14px;font-weight:700}
+.pos-nfc{font-size:12px;color:#5d6674;max-width:320px}
+.pos-paper{position:absolute;left:10%;right:10%;top:4px;z-index:3;max-height:82%;overflow:auto;animation:cjpp .5s ease-out}
+.pos-paper .vch{margin:0 auto;max-width:none}
+.pos-paper button{display:block;width:100%;min-height:44px;margin-top:6px;border-radius:8px;background:#2b3442;color:#fff;font-weight:700;border:1.5px solid #0b0c0f}
+@keyframes cjpp{from{transform:translateY(-40%);opacity:0}to{transform:none;opacity:1}}
+.vch{max-width:300px;margin:14px auto;background:#fffdf7;color:#15171b;border:1.5px solid #b9b2a3;padding:14px 14px 18px;font-family:"Courier New",ui-monospace,monospace;font-size:13px;line-height:1.45;position:relative;overflow:hidden;box-shadow:0 3px 8px rgba(0,0,0,.18)}
+.vch::after{content:"SIMULACIÓN";position:absolute;inset:0;display:grid;place-items:center;transform:rotate(-24deg);font-family:var(--pix);font-size:30px;color:#c0392b;opacity:.13;pointer-events:none}
+.vch-c{text-align:center}.vch-l{border-top:1.5px dashed #8c8576;margin:8px 0}.vch-r{display:flex;justify-content:space-between;gap:8px}.vch-r span:last-child{text-align:right;font-weight:700}
+@media (prefers-reduced-motion: reduce){ *{transition:none!important;animation:none!important} }
+
+/* BancoEstafo: carcasa verde azulada para distinguirla de MatematicApp */
+:root{--case:#0f7a5c;--case-dk:#0a5240;--case-hi:#3fb58f;--curve:#0f7a5c}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --case:#0b4e3c;--case-dk:#06291f;--case-hi:#1d7a5f } }
+main{margin-bottom:calc(12px + env(safe-area-inset-bottom,0px))!important}
+.bk-help summary{cursor:pointer;font-family:var(--head);font-weight:700;font-size:16px;min-height:44px;display:flex;align-items:center}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="lens" aria-hidden="true"><i></i></div>
+  <div class="leds" aria-hidden="true"><i class="led r"></i><i class="led y"></i><i class="led g"></i></div>
+  <div class="brand"><h1>BancoEstafo</h1><small>Banco ficticio para practicar</small></div>
+</header>
+
+<main>
+  <section class="scr" id="s-caja">
+    <p class="cjsim">Simulador escolar · dinero ficticio</p>
+    <div class="seg" id="cjTab"><button data-c="pos">Caja</button><button data-c="app">Mi cuenta</button><button data-c="prof">Profesor</button></div>
+    <div id="cjBody" style="margin-top:12px"></div>
+    <details class="card bk-help" style="margin-top:14px"><summary>Cómo funciona</summary>
+      <ol>
+        <li>Simula un banco con <b>dinero ficticio</b> para practicar compras, giros, transferencias y saldo. No cobra nada real.</li>
+        <li><b>Profesor:</b> crea una cuenta por estudiante con su saldo, abona dinero, vincula tarjetas, desbloquea cuentas o restablece claves.</li>
+        <li><b>Mi cuenta:</b> la primera vez el estudiante crea su clave de acceso (4 dígitos), el PIN de su tarjeta (4) y su clave de aprobación (6), que aprueba transferencias y giros sin tarjeta. Puede cambiarlas en Seguridad. Tres errores seguidos bloquean la cuenta.</li>
+        <li><b>Caja:</b> terminal con teclado. 1 Venta, 2 Giro (con tarjeta o con código generado en Mi cuenta), 3 Consulta de saldo. Con tarjeta se pide el PIN.</li>
+        <li>Se pueden vincular tarjetas que ya existen (Bip!, TNE, credenciales): solo se lee el número del chip. Las bancarias que cambian su número igual sirven, eligiendo al titular; sin tarjeta, usa <b>Simular toque</b>. Nunca uses el PIN de una tarjeta real.</li>
+        <li>El NFC funciona en el <b>APK de Android</b> y en Chrome para Android; en iPhone usa Simular toque. <b>Modo práctica</b> (en Profesor): antes de terminar, el estudiante calcula su saldo.</li>
+      </ol>
+      <p>Profesor Gonzalo George Toledo</p>
+    </details>
+  </section>
+</main>
+
+<div class="posfs" id="posFS" hidden></div>
+<div class="sheet" id="sheet" hidden><div class="box" id="sheetBox" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+"use strict";
+/* ============================== utilidades ============================== */
+const $ = s=>document.querySelector(s), $$ = s=>Array.from(document.querySelectorAll(s));
+const esc = s=>String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let toastT; function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove("show"), 2600); }
+const p2 = n=>String(n).padStart(2,"0");
+const hhmm = t=>{ const d = new Date(t); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+const dmy = t=>{ const d = new Date(t); return `${p2(d.getDate())}-${p2(d.getMonth()+1)}-${d.getFullYear()}`; };
+const newId = ()=>Date.now().toString(36) + Math.floor(Math.random()*1e6).toString(36);
+function sheet(html){ $("#sheetBox").innerHTML = html; $("#sheet").hidden = false; const f = $("#sheetBox").querySelector("input,textarea"); if(f && !f.dataset.nofocus) setTimeout(()=>f.focus(), 50); return $("#sheetBox"); }
+function closeSheet(){ $("#sheet").hidden = true; $("#sheetBox").innerHTML = ""; }
+$("#sheet").addEventListener("click", e=>{ if(e.target.id==="sheet") closeSheet(); });
+const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform==="function" && window.Capacitor.isNativePlatform());
+const route = {name:"caja"};
+
+/* ============================== datos guardados (solo en este teléfono) ============================== */
+const KEY = "bancoestafo.v1";
+let D; try{ D = JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){ D = {}; }
+if(!D.caja || !Array.isArray(D.caja.cu) || !Array.isArray(D.caja.mv)) D.caja = {cu:[{id:"cja", nom:"Estudiante A", saldo:5000, tag:null}, {id:"cjb", nom:"Estudiante B", saldo:1500, tag:null}], mv:[], gc:[], prac:false};
+if(!Array.isArray(D.caja.gc)) D.caja.gc = [];
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){ toast("No se pudo guardar en este teléfono"); } }
+try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+
+/* ============================== CAJA NFC: terminal de pago y banco ficticio (dinero ficticio) ============================== */
+/* Tres modos: Caja (terminal de pago genérico con teclado), Mi cuenta (app del banco ficticio del estudiante) y Profesor.
+   Lector NFC: en el APK el plugin nativo NfcLector (modo lector de Android); en Chrome para Android Web NFC; si no, "Simular toque".
+   Solo se lee el número del chip. Las claves se guardan con hash, solo en este teléfono. */
+const clp = n=>(n < 0 ? "−" : "") + "$" + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+const cjInt = s=>{ const v = parseInt(String(s==null?"":s).replace(/[^\d]/g, ""), 10); return isFinite(v) ? v : 0; };
+const cjCu = id=>D.caja.cu.find(c=>c.id===id);
+const cjFijo = s=>!!s && !(s.split(":").length===4 && s.indexOf("08")===0);
+const cjHash = (s, salt)=>{ let h = 2166136261; const t = salt + "|" + s + "|aula"; for(let i = 0; i < t.length; i++){ h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h>>>0).toString(36); };
+const cjListo = c=>!!(c && c.pa && c.pt && c.pc);
+const cjDebil = v=>/^(\d)\1+$/.test(v) || "0123456789".indexOf(v) >= 0 || "9876543210".indexOf(v) >= 0;
+const cjNum = c=>"N° " + String(parseInt(cjHash(c.id, "num"), 36) % 90000000 + 10000000).replace(/^(\d{2})/, "$1-");
+const cjVence = g=>g.t + 3600e3;
+const cjGiros = c=>D.caja.gc.filter(g=>g.cid===c.id && !g.usado && !g.anul && Date.now() < cjVence(g));
+function cjMov(c, tipo, m, g, extra){
+  D.caja.mv.unshift(Object.assign({t:Date.now(), cid:c.id, nom:c.nom, tipo, m, g:g||"", s:c.saldo, ok:true}, extra||{}));
+  if(D.caja.mv.length > 800) D.caja.mv.length = 800;
+}
+function cjFallo(c){ c.f = (c.f||0) + 1; if(c.f >= 3) c.blq = true; save(); return Math.max(0, 3 - c.f); }
+const cjQuedan = q=>`Te quedan ${q} intento${q===1 ? "" : "s"}.`;
+
+const CJ = {tab:"app", prev:"app", profOk:false,
+  T:{st:"menu", op:"venta", monto:0, pin:"", cod:"", ans:"", pm:"", cid:null, nfc:"", msg:null, next:"menu", vch:null, antes:0, int:0, tag:null},
+  A:{cid:null, v:"home", dest:null, m:"", g:"", comp:null}};
+
+const CJN = {cb:null, ac:null, h:null,
+  plug(){ return NATIVE && window.Capacitor.Plugins ? window.Capacitor.Plugins.NfcLector : null; },
+  async start(cb, st){
+    await this.stop(); this.cb = cb; const P = this.plug();
+    if(P){
+      try{
+        if(!this.h) this.h = await P.addListener("tag", d=>this.fire(d));
+        const r = await P.iniciar();
+        st(r.estado==="ok" ? "Lector NFC activo: acerca la tarjeta a la parte trasera del teléfono."
+          : r.estado==="apagado" ? "El NFC del teléfono está apagado. Actívalo en los ajustes rápidos y vuelve a intentar."
+          : "Este teléfono no tiene NFC. Usa «Simular toque».");
+      }catch(e){ st("No se pudo activar el NFC. Usa «Simular toque»."); }
+      return;
+    }
+    if("NDEFReader" in window){
+      try{ this.ac = new AbortController(); const r = new NDEFReader(); await r.scan({signal:this.ac.signal});
+        r.onreading = ev=>{ const s = ev.serialNumber || ""; this.fire({id:s, fijo:cjFijo(s)}); };
+        r.onreadingerror = ()=>this.fire({id:"", fijo:false});
+        st("Lector NFC activo: acerca la tarjeta a la parte trasera del teléfono.");
+      }catch(e){ st("NFC no disponible aquí (" + e.name + "). Revisa que el NFC esté encendido, o usa «Simular toque»."); }
+      return;
+    }
+    st("Este navegador no lee NFC: instala el APK de MatematicApp en Android, o usa «Simular toque».");
+  },
+  fire(d){ const cb = this.cb; if(!cb) return; this.stop(); cb(d || {}); },
+  async stop(){ this.cb = null; try{ if(this.ac) this.ac.abort(); }catch(e){} this.ac = null;
+    const P = this.plug(); if(P){ try{ await P.detener(); }catch(e){} } }
+};
+
+/* ---------- teclado de claves (hoja) ---------- */
+function cjPad(o){
+  let v = "";
+  const b = sheet(`<h2>${o.t}</h2><p class="muted" style="margin:4px 0 0">${o.s||""}</p><div class="cjdots" id="cpD"></div><p class="cjerr" id="cpE"></p>
+    <div class="cjpad">${["1","2","3","4","5","6","7","8","9","x","0","b"].map(k=>`<button class="btn" data-p="${k}"${k==="x" ? ' style="font-size:14px"' : ""}>${k==="x" ? "Cancelar" : k==="b" ? "⌫" : k}</button>`).join("")}</div>`);
+  const dots = ()=>{ b.querySelector("#cpD").innerHTML = Array.from({length:o.n}, (_, i)=>`<i class="${i < v.length ? "on" : ""}"></i>`).join(""); };
+  dots();
+  b.querySelector(".cjpad").onclick = e=>{
+    const k = e.target.closest("[data-p]"); if(!k) return; const p = k.dataset.p;
+    if(p==="x"){ closeSheet(); return; }
+    if(p==="b"){ v = v.slice(0, -1); dots(); return; }
+    if(v.length >= o.n) return; v += p; dots(); b.querySelector("#cpE").textContent = "";
+    if(v.length===o.n) setTimeout(()=>{ const r = o.ok(v); if(typeof r==="string" && b.querySelector("#cpE")){ b.querySelector("#cpE").textContent = r; v = ""; dots(); } }, 150);
+  };
+}
+function cjAviso(t, s){ const b = sheet(`<h2>${t}</h2><p class="muted">${s}</p><div class="acts"><button class="btn primary" id="cjAvOk">Entendido</button></div>`); b.querySelector("#cjAvOk").onclick = closeSheet; }
+function cjNueva(t, n, s, done, chk){
+  cjPad({t, s, n, ok:v=>{
+    if(cjDebil(v)) return "Muy fácil de adivinar: evita dígitos repetidos o seguidos.";
+    const e = chk && chk(v); if(e) return e;
+    cjPad({t:"Confirma la clave", s:"Escríbela otra vez.", n, ok:w=>{ if(w!==v){ toast("No coinciden. Vuelve a crearla."); cjNueva(t, n, s, done, chk); return; } done(v); }});
+  }});
+}
+function cjBloqueo(c){ closeSheet(); if(CJ.A.cid===c.id){ CJ.A.cid = null; if(CJ.tab==="app") cjRender(); }
+  cjAviso("Cuenta bloqueada", `Se ingresó 3 veces una clave incorrecta. La cuenta y la tarjeta de ${esc(c.nom)} quedan bloqueadas hasta que el profesor las desbloquee.`); }
+function cjAprobar(c, desc, fn){
+  cjPad({t:"Aprueba con tu clave", s:`${desc}. Ingresa tu clave de aprobación de 6 dígitos.`, n:6, ok:v=>{
+    if(cjHash(v, c.id + "pc")===c.pc){ c.f = 0; save(); closeSheet(); fn(); return; }
+    const q = cjFallo(c); if(c.blq){ cjBloqueo(c); return; } return "Clave incorrecta. " + cjQuedan(q); }});
+}
+
+/* ---------- CAJA: terminal de pago ---------- */
+const OPT = {venta:"VENTA", giro:"GIRO CON TARJETA", girocod:"GIRO CON CÓDIGO", saldo:"CONSULTA DE SALDO"};
+function posScr(){
+  const T = CJ.T, tit = OPT[T.op], m = clp(T.monto);
+  switch(T.st){
+    case "menu": return `<div class="pos-t">MENÚ PRINCIPAL</div><div class="pos-menu"><span>1</span> VENTA<br><span>2</span> GIRO<br><span>3</span> CONSULTA DE SALDO</div><div class="pos-nfc">Verde: OK · amarillo: borrar · rojo: anular</div>`;
+    case "giromodo": return `<div class="pos-t">GIRO</div><div class="pos-menu"><span>1</span> CON TARJETA<br><span>2</span> CON CÓDIGO</div><div class="pos-s">✕ PARA VOLVER</div>`;
+    case "monto": return `<div class="pos-t">${tit}</div><div class="pos-s">INGRESE MONTO</div><div class="pos-big">${m}</div><div class="pos-s">OK PARA CONTINUAR</div>`;
+    case "cod": return `<div class="pos-t">${tit}</div><div class="pos-s">INGRESE CÓDIGO DE GIRO</div><div class="pos-big pos-code">${(T.cod + "______").slice(0, 6)}</div><div class="pos-s">OK PARA CONTINUAR</div>`;
+    case "codok": { const c = cjCu(T.cid); return `<div class="pos-t">${tit}</div><div class="pos-s">${esc(c ? c.nom.toUpperCase() : "")}</div><div class="pos-big">${m}</div><div class="pos-s">OK PARA CONFIRMAR</div>`; }
+    case "tarjeta": return `<div class="pos-t">${tit}</div>${T.op==="saldo" ? "" : `<div class="pos-big">${m}</div>`}<svg class="pos-cl" viewBox="0 0 40 24" aria-hidden="true"><path d="M8 6a8 8 0 0 1 0 12M14 3a13 13 0 0 1 0 18M20 0.5a17 17 0 0 1 0 23"/></svg><div class="pos-s">ACERQUE SU TARJETA</div><div class="pos-nfc" id="posN">${esc(T.nfc)}</div>${posChips("SIMULAR TOQUE")}`;
+    case "elige": return `<div class="pos-t">${tit}</div><div class="pos-mid">TARJETA DETECTADA</div><div class="pos-s">SELECCIONE TITULAR</div><div class="pos-nfc">Esta tarjeta cambia su número en cada toque</div>${posChips("")}`;
+    case "pin": return `<div class="pos-t">${tit}</div>${T.op==="saldo" ? "" : `<div class="pos-s">${m}</div>`}<div class="pos-s">INGRESE PIN</div><div class="pos-big pos-code">${"●".repeat(T.pin.length) + "○".repeat(4 - T.pin.length)}</div><div class="pos-s">OK PARA CONFIRMAR</div>`;
+    case "proc": return `<div class="pos-t">${tit}</div><div class="pos-mid">PROCESANDO</div><div class="pos-s pos-blink">COMUNICANDO CON BANCOESTAFO…</div>`;
+    case "prac": return `<div class="pos-t">${tit} · MODO PRÁCTICA</div><div class="pos-s">SALDO ${clp(T.antes)} · ${T.op==="venta" ? "PAGA" : "GIRA"} ${clp(T.monto)}</div><div class="pos-mid">¿CUÁNTO LE QUEDARÁ?</div><div class="pos-big">${T.ans ? clp(cjInt(T.ans)) : "$ _"}</div><div class="pos-s ${T.pm.indexOf("CORRECTO")===0 ? "pos-ok" : "pos-no"}">${esc(T.pm) || "ESCRIBA Y PRESIONE OK"}</div>`;
+    case "msg": { const g = T.msg; return `<div class="pos-t">${esc(g[0])}</div><div class="pos-mid ${g[2]||""}">${esc(g[1])}</div>${g[3] ? `<div class="pos-s">${esc(g[3])}</div>` : ""}<div class="pos-s">OK PARA CONTINUAR</div>`; }
+    case "res": { const r = T.res;
+      if(r.tipo==="saldo") return `<div class="pos-t">${tit}</div><div class="pos-s">SALDO DISPONIBLE</div><div class="pos-big">${clp(r.s)}</div><div class="pos-s">OK PARA TERMINAR</div>`;
+      if(!r.ok) return `<div class="pos-t">${tit}</div><div class="pos-mid pos-no">RECHAZADA</div><div class="pos-s">SALDO INSUFICIENTE</div><div class="pos-s">OK PARA TERMINAR</div>`;
+      return `<div class="pos-t">${tit}</div><div class="pos-mid pos-ok">${r.tipo==="venta" ? "APROBADA" : "ENTREGUE EFECTIVO"}</div><div class="pos-big">${clp(r.m)}</div><div class="pos-s">${r.tipo==="venta" ? "CÓD. AUT. " + r.aut : "GIRO APROBADO · AUT. " + r.aut}</div>`; }
+  }
+  return "";
+}
+function posVch(){ const v = CJ.T.vch; if(!v) return "";
+  const L = [["CLIENTE", v.nom], [v.medio[0], v.medio[1]], ["MONTO", clp(v.m)]];
+  return `<div class="vch"><div class="vch-c"><b>BANCOESTAFO</b><br>SIMULADOR ESCOLAR<br>${v.tit}</div><div class="vch-l"></div>
+    <div>${v.fecha}</div>${L.map(([a, b])=>`<div class="vch-r"><span>${a}</span><span>${esc(b)}</span></div>`).join("")}
+    <div class="vch-c" style="margin:6px 0"><b>${v.ok ? "APROBADA · AUT. " + v.aut : "RECHAZADA: SALDO INSUFICIENTE"}</b></div>
+    <div class="vch-r"><span>SALDO DISPONIBLE</span><span>${clp(v.s)}</span></div><div class="vch-l"></div>
+    <div class="vch-c">DINERO FICTICIO · SIN VALIDEZ</div></div>`;
+}
+function posChips(lbl){ const cu = D.caja.cu; if(!cu.length) return "";
+  return `${lbl ? `<div class="pos-nfc" style="margin-top:6px">${lbl}:</div>` : ""}<div class="pos-chips">${cu.map(c=>`<button data-a="posCu" data-id="${esc(c.id)}">${esc(c.nom)}</button>`).join("")}</div>`; }
+function posRender(){
+  const keys = ["1","2","3","4","5","6","7","8","9","*","0","#"], T = CJ.T, F = $("#posFS");
+  $("#cjBody").innerHTML = `<div class="card cjc"><h2>Caja en pantalla completa</h2><p>La caja se abre ocupando toda la pantalla. Para volver, toca <b>Salir</b> arriba a la derecha.</p><div class="acts"><button class="btn primary" data-a="posAbrir">Abrir caja</button></div></div>`;
+  F.innerHTML = `<div class="posfs-top"><span>BANCOESTAFO · SIMULADOR · DINERO FICTICIO</span><button data-a="posSalir">Salir</button></div>
+    <div class="pos"><div class="pos-slot"></div>
+    ${T.vch && !T.vchX ? `<div class="pos-paper">${posVch()}<button data-a="posVchX">Retirar comprobante</button></div>` : ""}
+    <div class="pos-scr"><div class="pos-bar"><span>${hhmm(Date.now())}</span><span>BANCOESTAFO</span><span>▮▮▮</span></div><div class="pos-body">${posScr()}</div></div>
+    <div class="pos-keys">${keys.map(k=>`<button data-t="${k}">${k}</button>`).join("")}</div>
+    <div class="pos-fn"><button class="r" data-t="x" aria-label="Anular">✕</button><button class="y" data-t="b" aria-label="Borrar">←</button><button class="g" data-t="ok" aria-label="OK">○</button></div></div>`;
+  F.hidden = !(route.name==="caja" && CJ.tab==="pos");
+}
+function posCerrar(){ $("#posFS").hidden = true; $("#posFS").innerHTML = ""; }
+function posMsg(arr, next){ const T = CJ.T; T.msg = arr; T.next = next || "menu"; T.st = "msg"; posRender(); }
+function posEsperar(){ const T = CJ.T; T.st = "tarjeta"; T.nfc = "Activando el lector…"; posRender();
+  CJN.start(posTag, m=>{ T.nfc = m; const e = $("#posN"); if(e) e.textContent = m; }); }
+function posTag(d){
+  const T = CJ.T; if(T.st!=="tarjeta") return;
+  const id = String(d.id || "");
+  if(d.fijo && id){ const c = D.caja.cu.find(x=>x.tag===id); if(c){ posCard(c); return; }
+    posMsg(["TARJETA", "NO REGISTRADA", "pos-no", "VINCÚLELA EN MI CUENTA"], "menu"); return; }
+  T.st = "elige"; if(route.name==="caja" && CJ.tab==="pos") posRender();
+}
+function posCard(c){
+  const T = CJ.T; CJN.stop(); T.cid = c.id;
+  if(c.blq){ posMsg(["TARJETA", "BLOQUEADA", "pos-no", "CONSULTE AL PROFESOR"], "menu"); return; }
+  if(!c.pt){ posMsg(["TARJETA", "NO ACTIVADA", "pos-no", "CREE SU PIN EN MI CUENTA"], "menu"); return; }
+  T.pin = ""; T.st = "pin"; posRender();
+}
+function posPin(){
+  const T = CJ.T, c = cjCu(T.cid); if(!c){ posMsg(["ERROR", "CUENTA NO EXISTE", "pos-no"], "menu"); return; }
+  if(cjHash(T.pin, c.id + "pt")===c.pt){
+    c.f = 0; save(); T.pin = "";
+    if(T.op==="saldo"){ T.st = "proc"; posRender(); setTimeout(()=>{ T.res = {tipo:"saldo", s:c.saldo}; T.vch = null; T.st = "res"; if(route.name==="caja" && CJ.tab==="pos") posRender(); }, 900); return; }
+    posCobro(c); return;
+  }
+  const q = cjFallo(c); T.pin = "";
+  if(c.blq) posMsg(["PIN INCORRECTO", "TARJETA BLOQUEADA", "pos-no", "CONSULTE AL PROFESOR"], "menu");
+  else posMsg(["PIN INCORRECTO", `QUEDAN ${q} INTENTO${q===1 ? "" : "S"}`, "pos-no"], "pin");
+}
+function posCodigo(){
+  const T = CJ.T, g = D.caja.gc.find(x=>x.cod===T.cod && !x.usado && !x.anul);
+  if(!g){ T.cod = ""; posMsg(["GIRO CON CÓDIGO", "CÓDIGO INVÁLIDO", "pos-no", "REVISE EL CÓDIGO"], "cod"); return; }
+  if(Date.now() >= cjVence(g)){ T.cod = ""; posMsg(["GIRO CON CÓDIGO", "CÓDIGO VENCIDO", "pos-no", "GENERE UNO NUEVO EN MI CUENTA"], "menu"); return; }
+  T.cid = g.cid; T.monto = g.m; T.st = "codok"; posRender();
+}
+function posCobro(c){
+  const T = CJ.T, ok = c.saldo >= T.monto; T.antes = c.saldo;
+  if(ok && D.caja.prac){ T.st = "prac"; T.int = 0; T.ans = ""; T.pm = ""; posRender(); return; }
+  posFin(c, ok);
+}
+function posFin(c, ok){
+  const T = CJ.T; T.st = "proc"; posRender();
+  setTimeout(()=>{
+    if(ok){ c.saldo -= T.monto;
+      cjMov(c, T.op==="venta" ? "compra" : "giro", T.monto, T.op==="venta" ? "Compra en caja" : T.op==="girocod" ? "Giro con código" : "Giro con tarjeta");
+      if(T.op==="girocod"){ const g = D.caja.gc.find(x=>x.cod===T.cod); if(g) g.usado = Date.now(); } }
+    else cjMov(c, "rechazo", T.monto, (T.op==="venta" ? "Compra" : "Giro") + " rechazada: saldo insuficiente", {ok:false});
+    save();
+    const aut = String(100000 + Math.floor(Math.random()*900000));
+    T.res = {tipo:T.op==="venta" ? "venta" : "giro", ok, aut, m:T.monto, s:c.saldo};
+    T.vchX = false; T.vch = {tit:OPT[T.op], fecha:`${dmy(Date.now())}  ${hhmm(Date.now())}`, nom:c.nom, medio:T.op==="girocod" ? ["CÓDIGO", "••••" + T.cod.slice(-2)] : ["TARJETA", c.tag ? "••••" + c.tag.replace(/:/g, "").slice(-4).toUpperCase() : "SIMULADA"], m:T.monto, ok, aut, s:c.saldo};
+    T.st = "res"; if(route.name==="caja" && CJ.tab==="pos") posRender();
+  }, 1200);
+}
+function posRevisar(){
+  const T = CJ.T; if(!T.ans) return;
+  const v = cjInt(T.ans), r = T.antes - T.monto;
+  if(v===r){ T.pm = "CORRECTO"; posRender(); setTimeout(()=>{ const c = cjCu(T.cid); if(c && T.st==="prac") posFin(c, true); }, 900); return; }
+  T.int++; T.ans = "";
+  T.pm = (v > r ? "ES MENOS QUE ESO" : "ES MÁS QUE ESO") + (T.int >= 2 ? ` · PISTA: ${clp(T.antes)} − ${clp(T.monto)}` : " · INTENTE DE NUEVO");
+  posRender();
+}
+function posKey(k){
+  const T = CJ.T, dig = /^\d$/.test(k);
+  switch(T.st){
+    case "menu":
+      if(k==="1"){ T.op = "venta"; T.monto = 0; T.vch = null; T.st = "monto"; }
+      else if(k==="2"){ T.vch = null; T.st = "giromodo"; }
+      else if(k==="3"){ T.op = "saldo"; T.monto = 0; T.vch = null; if(!D.caja.cu.length){ posMsg(["SIN CUENTAS", "CREE CUENTAS", "pos-no", "EN LA PESTAÑA PROFESOR"], "menu"); return; } posEsperar(); return; }
+      else return; break;
+    case "giromodo":
+      if(k==="1"){ T.op = "giro"; T.monto = 0; T.st = "monto"; } else if(k==="2"){ T.op = "girocod"; T.cod = ""; T.st = "cod"; } else if(k==="x") T.st = "menu"; else return; break;
+    case "monto":
+      if(dig) T.monto = Math.min(cjInt(String(T.monto || "") + k), 9999999); else if(k==="b") T.monto = Math.floor(T.monto/10); else if(k==="x") T.st = "menu";
+      else if(k==="ok"){ if(T.monto <= 0) return; if(!D.caja.cu.length){ posMsg(["SIN CUENTAS", "CREE CUENTAS", "pos-no", "EN LA PESTAÑA PROFESOR"], "menu"); return; } posEsperar(); return; }
+      else return; break;
+    case "cod":
+      if(dig && T.cod.length < 6) T.cod += k; else if(k==="b") T.cod = T.cod.slice(0, -1); else if(k==="x") T.st = "menu"; else if(k==="ok" && T.cod.length===6){ posCodigo(); return; } else return; break;
+    case "codok":
+      if(k==="ok"){ const c = cjCu(T.cid); if(!c){ posMsg(["ERROR", "CUENTA NO EXISTE", "pos-no"], "menu"); return; } if(c.blq){ posMsg(["CUENTA", "BLOQUEADA", "pos-no", "CONSULTE AL PROFESOR"], "menu"); return; } posCobro(c); return; }
+      if(k==="x") T.st = "menu"; else return; break;
+    case "tarjeta": case "elige":
+      if(k==="x"){ CJN.stop(); T.st = "menu"; } else return; break;
+    case "pin":
+      if(dig && T.pin.length < 4) T.pin += k; else if(k==="b") T.pin = T.pin.slice(0, -1); else if(k==="x"){ T.pin = ""; T.st = "menu"; } else if(k==="ok" && T.pin.length===4){ posPin(); return; } else return; break;
+    case "msg":
+      if(k==="ok" || k==="x"){ T.st = k==="x" ? "menu" : T.next; if(T.st==="tarjeta"){ posEsperar(); return; } } else return; break;
+    case "res":
+      if(k==="ok" || k==="x") T.st = "menu"; else return; break;
+    case "prac":
+      if(dig && T.ans.length < 8){ T.ans += k; T.pm = ""; } else if(k==="b") T.ans = T.ans.slice(0, -1); else if(k==="ok"){ posRevisar(); return; } else if(k==="x"){ T.st = "menu"; } else return; break;
+    default: return;
+  }
+  posRender();
+}
+
+/* ---------- MI CUENTA: app del banco ficticio ---------- */
+const MV = {compra:["Compra", -1], giro:["Giro", -1], "transf-env":["Transferencia enviada", -1], "transf-rec":["Transferencia recibida", 1], abono:["Abono", 1], rechazo:["Rechazada", 0]};
+function cjMovRow(m, conNom){
+  const tp = m.tipo || (m.ab ? "abono" : m.ok===false ? "rechazo" : "compra"), d = MV[tp] || MV.compra, cuando = `${dmy(m.t)} ${hhmm(m.t)}`;
+  return `<div class="cjr"><span><b style="color:var(--text)">${esc(conNom ? m.nom : (m.g || d[0]))}</b><small>${conNom ? esc(m.g || d[0]) + " · " : ""}${cuando}</small></span>
+    <b class="${d[1] > 0 ? "cjpos" : d[1] < 0 ? "cjneg" : ""}">${d[1] > 0 ? "+" : d[1] < 0 ? "−" : ""}${clp(m.m)}<small>Saldo ${clp(m.s)}</small></b></div>`;
+}
+const cjMovsDe = c=>D.caja.mv.filter(m=>m.cid ? m.cid===c.id : m.nom===c.nom);
+const BKLOGO = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="8" width="36" height="24" rx="5" fill="var(--case)" stroke="var(--ink)" stroke-width="2"/><rect x="2" y="13" width="36" height="5" fill="var(--yellow)"/><circle cx="30" cy="26" r="3" fill="var(--accent)"/></svg>`;
+function bkLogin(){
+  const cu = D.caja.cu;
+  return `<div class="card"><div class="bk-hd"><span class="bk-logo">${BKLOGO}</span><div><b>BancoEstafo</b><small class="tnote">Tu cuenta de práctica</small></div></div>
+    <h2>¿Quién eres?</h2>${cu.length ? `<div class="cjpay">${cu.map(c=>`<button class="btn" data-b="login" data-id="${esc(c.id)}">${esc(c.nom)}</button>`).join("")}</div>` : `<div class="empty">El profesor aún no crea cuentas.</div>`}
+    <p class="tnote" style="margin-top:12px">La primera vez crearás tres claves: la de acceso, el PIN de tu tarjeta y la clave de aprobación de 6 dígitos.</p></div>`;
+}
+function bkHome(c){
+  const gs = cjGiros(c), mv = cjMovsDe(c);
+  return `<div class="card"><div class="bk-hd"><span class="bk-logo">${BKLOGO}</span><div style="flex:1"><small class="tnote">Hola,</small><b>${esc(c.nom)}</b></div><button class="btn" data-b="salir" style="min-height:40px;padding:0 14px">Salir</button></div>
+    <div class="reads" style="grid-template-columns:1fr"><div class="read cjamt"><span>Saldo disponible</span><b>${clp(c.saldo)}</b></div></div>
+    <p class="tnote" style="margin-top:8px">Cuenta ${cjNum(c)} · ${c.tag ? "tarjeta vinculada" : "sin tarjeta vinculada"}</p></div>
+    <div class="bk-grid"><button class="btn" data-b="transf">Transferir</button><button class="btn" data-b="giro">Giro sin tarjeta</button><button class="btn" data-b="tarj">Mi tarjeta</button><button class="btn" data-b="seg">Seguridad</button></div>
+    ${gs.length ? `<div class="card"><h2>Códigos de giro vigentes</h2>${gs.map(g=>`<div class="cjr"><span><b style="color:var(--text);font-family:var(--pix);letter-spacing:.1em">${g.cod}</b><small>Vence a las ${hhmm(cjVence(g))}</small></span><b>${clp(g.m)}<small><button class="btn danger" data-b="anular" data-cod="${g.cod}" style="min-height:34px;font-size:13px;padding:0 10px;margin-top:4px">Anular</button></small></b></div>`).join("")}</div>` : ""}
+    <div class="card"><h2>Últimos movimientos</h2>${mv.length ? mv.slice(0, 5).map(m=>cjMovRow(m)).join("") + (mv.length > 5 ? `<div class="acts"><button class="btn" data-b="movs">Ver todos</button></div>` : "") : `<div class="empty">Aún no hay movimientos.</div>`}</div>`;
+}
+function bkTransf(c){
+  const otros = D.caja.cu.filter(o=>o.id!==c.id), A = CJ.A;
+  return `<div class="card"><h2>Transferir</h2><p>Saldo disponible: <b>${clp(c.saldo)}</b></p>
+    <label class="l">Destinatario</label>${otros.length ? `<div class="cjpay">${otros.map(o=>`<button class="btn${A.dest===o.id ? " on" : ""}" data-b="dest" data-id="${esc(o.id)}">${esc(o.nom)}</button>`).join("")}</div>` : `<div class="empty">No hay otras cuentas.</div>`}
+    <label class="l" for="bkM">Monto</label><input type="text" inputmode="numeric" id="bkM" value="${esc(A.m)}" placeholder="Ej.: 1500" autocomplete="off">
+    <label class="l" for="bkG">Mensaje (opcional)</label><input type="text" id="bkG" maxlength="30" value="${esc(A.g)}" placeholder="Ej.: Mi parte del almuerzo" autocomplete="off">
+    <div class="acts"><button class="btn" data-b="home">Volver</button><button class="btn primary" data-b="transfOk">Transferir</button></div></div>`;
+}
+function bkGiro(c){
+  const disp = c.saldo - cjGiros(c).reduce((s, g)=>s + g.m, 0);
+  return `<div class="card"><h2>Giro sin tarjeta</h2><p>Genera un código de 6 dígitos para retirar efectivo en la caja, sin tarjeta. Dura 60 minutos.</p>
+    <p>Disponible para girar: <b>${clp(disp)}</b></p>
+    <label class="l" for="bkM">Monto a girar</label><input type="text" inputmode="numeric" id="bkM" value="${esc(CJ.A.m)}" placeholder="Ej.: 2000" autocomplete="off">
+    <div class="acts"><button class="btn" data-b="home">Volver</button><button class="btn primary" data-b="giroOk">Generar código</button></div></div>
+    <p class="tnote">En la caja: <b>2 GIRO</b> › <b>2 CON CÓDIGO</b>, escribir el código y confirmar.</p>`;
+}
+function bkTarj(c){
+  return `<div class="card"><h2>Mi tarjeta</h2><p>${c.tag ? "Tienes una tarjeta vinculada: la caja la reconoce al acercarla." : "No tienes tarjeta vinculada. Puedes vincular una Bip!, TNE o credencial; igual puedes pagar eligiendo tu nombre en la caja."}</p>
+    <div class="acts" style="grid-auto-flow:row"><button class="btn" data-b="vinc">${c.tag ? "Cambiar tarjeta" : "Vincular tarjeta"}</button><button class="btn" data-b="cambPt">Cambiar PIN de la tarjeta</button><button class="btn" data-b="home">Volver</button></div></div>
+    <p class="tnote">La app solo lee el número del chip de la tarjeta. No uses el PIN de una tarjeta real.</p>`;
+}
+function bkSeg(c){
+  return `<div class="card"><h2>Seguridad</h2>
+    <div class="acts" style="grid-auto-flow:row;margin-top:4px"><button class="btn" data-b="cambPa">Cambiar clave de acceso</button><button class="btn" data-b="cambPc">Cambiar clave de aprobación (6 dígitos)</button><button class="btn" data-b="cambPt">Cambiar PIN de la tarjeta</button><button class="btn" data-b="home">Volver</button></div></div>
+    <div class="card"><h2>Cuida tus claves</h2><ol><li>No se las digas a nadie, ni siquiera a alguien que dice ser del banco.</li><li>No uses tu fecha de nacimiento ni números seguidos o repetidos.</li><li>Usa claves distintas para el acceso, la tarjeta y la aprobación.</li><li>Tres errores seguidos bloquean la cuenta.</li></ol></div>`;
+}
+function bkComp(){
+  const p = CJ.A.comp;
+  return `<div class="card cjv cjc"><div class="cjok">✓</div><h2>${p.tit}</h2>${p.big ? `<div class="cjcode">${p.big}</div>` : ""}
+    <div style="text-align:left;margin-top:8px">${p.rows.map(([a, b])=>`<div class="cjr"><span>${a}</span><b style="white-space:normal">${esc(b)}</b></div>`).join("")}</div>
+    ${p.nota ? `<p class="tnote" style="margin-top:8px">${p.nota}</p>` : ""}<p class="tnote">Comprobante de práctica, sin validez.</p></div>
+    <button class="btn primary wide big" data-b="home">Volver a mi cuenta</button>`;
+}
+function bkMovs(c){ const mv = cjMovsDe(c);
+  return `<div class="card"><h2>Movimientos</h2>${mv.length ? mv.slice(0, 200).map(m=>cjMovRow(m)).join("") : `<div class="empty">Aún no hay movimientos.</div>`}</div><button class="btn wide" data-b="home">Volver</button>`; }
+function bkRender(){
+  const A = CJ.A, c = A.cid ? cjCu(A.cid) : null;
+  if(!c || c.blq){ A.cid = null; $("#cjBody").innerHTML = bkLogin(); return; }
+  $("#cjBody").innerHTML = A.v==="transf" ? bkTransf(c) : A.v==="giro" ? bkGiro(c) : A.v==="tarj" ? bkTarj(c) : A.v==="seg" ? bkSeg(c) : A.v==="comp" ? bkComp(c) : A.v==="movs" ? bkMovs(c) : bkHome(c);
+}
+function bkEntrar(c){ CJ.A.cid = c.id; CJ.A.v = "home"; CJ.A.m = CJ.A.g = ""; CJ.A.dest = null; bkRender(); }
+function cjSetup(c){
+  const b = sheet(`<h2>Bienvenida/o, ${esc(c.nom)}</h2><p class="muted">Es tu primera vez. Vas a crear tres claves:</p>
+    <ol class="muted" style="padding-left:20px"><li><b>Clave de acceso</b> (4 dígitos): para entrar a tu cuenta.</li><li><b>PIN de la tarjeta</b> (4 dígitos): lo pide la caja al pagar o girar.</li><li><b>Clave de aprobación</b> (6 dígitos): para aprobar transferencias y giros desde la app.</li></ol>
+    <p class="muted"><b>No uses las claves de tus tarjetas reales.</b></p><div class="acts"><button class="btn" id="cjSn">Cancelar</button><button class="btn primary" id="cjSo">Comenzar</button></div>`);
+  b.querySelector("#cjSn").onclick = closeSheet;
+  b.querySelector("#cjSo").onclick = ()=>{
+    cjNueva("Crea tu clave de acceso", 4, "4 dígitos para entrar a tu cuenta.", pa=>{
+      cjNueva("Crea el PIN de tu tarjeta", 4, "4 dígitos que pedirá la caja.", pt=>{
+        cjNueva("Crea tu clave de aprobación", 6, "6 dígitos para aprobar transferencias y giros.", pc=>{
+          c.pa = cjHash(pa, c.id + "pa"); c.pt = cjHash(pt, c.id + "pt"); c.pc = cjHash(pc, c.id + "pc"); c.f = 0; c.blq = false; save();
+          closeSheet(); toast("Claves creadas"); bkEntrar(c);
+        });
+      }, pt=>pt===pa ? "Usa una clave distinta a la de acceso." : undefined);
+    });
+  };
+}
+function cjLogin(c){
+  if(c.blq){ cjAviso("Cuenta bloqueada", "Se ingresó 3 veces una clave incorrecta. Pide al profesor que la desbloquee."); return; }
+  if(!cjListo(c)){ cjSetup(c); return; }
+  cjPad({t:"Clave de acceso", s:`Hola, ${esc(c.nom)}. Ingresa tu clave de 4 dígitos.`, n:4, ok:v=>{
+    if(cjHash(v, c.id + "pa")===c.pa){ c.f = 0; save(); closeSheet(); bkEntrar(c); return; }
+    const q = cjFallo(c); if(c.blq){ cjBloqueo(c); return; } return "Clave incorrecta. " + cjQuedan(q); }});
+}
+function cjCambiar(c, k, n, nom){
+  cjPad({t:`${nom}: escribe la actual`, s:"Para cambiarla, primero confirma la actual.", n, ok:v=>{
+    if(cjHash(v, c.id + k)!==c[k]){ const q = cjFallo(c); if(c.blq){ cjBloqueo(c); return; } return "Incorrecta. " + cjQuedan(q); }
+    c.f = 0; save();
+    cjNueva(`${nom}: crea la nueva`, n, `${n} dígitos.`, w=>{ c[k] = cjHash(w, c.id + k); save(); closeSheet(); toast(nom + " cambiada"); }, w=>w===v ? "Debe ser distinta de la actual." : undefined);
+  }});
+}
+function cjVincular(c){
+  const b = sheet(`<h2>Vincular tarjeta de ${esc(c.nom)}</h2>
+    <div class="cjwave" style="height:140px"><span></span><span></span><span></span><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="16" y="6" width="32" height="52" rx="7"/><path d="M27 24a10 10 0 0 1 0 16"/><path d="M33 19a17 17 0 0 1 0 26"/></svg></div>
+    <p class="tnote" id="cjVs" style="text-align:center">Activando el lector…</p><div class="acts"><button class="btn" id="cjVx">Cancelar</button></div>`);
+  const fin = ()=>{ CJN.stop(); closeSheet(); };
+  b.querySelector("#cjVx").onclick = fin;
+  const st = m=>{ const e = $("#cjVs"); if(e) e.textContent = m; };
+  const lee = d=>{
+    if(!$("#cjVs")) return;
+    const id = String(d.id || "");
+    if(!d.fijo || !id){ st("Esta tarjeta cambia su número en cada toque y no se puede vincular. Prueba con otra (Bip!, TNE, credencial)."); setTimeout(()=>{ if($("#cjVs")) CJN.start(lee, ()=>{}); }, 1800); return; }
+    D.caja.cu.forEach(x=>{ if(x.tag===id) x.tag = null; }); c.tag = id; save(); fin(); toast("Tarjeta vinculada a " + c.nom); cjRender();
+  };
+  CJN.start(lee, st);
+}
+
+/* ---------- PROFESOR ---------- */
+function profAbrir(){
+  if(!D.caja.pp){ cjNueva("Crea la clave del profesor", 4, "4 dígitos. Con ella se entra a esta pestaña; no se la des a los estudiantes.", v=>{ D.caja.pp = cjHash(v, "profesor"); save(); CJ.profOk = true; closeSheet(); toast("Clave de profesor creada"); cjRender(); }); return; }
+  cjPad({t:"Clave del profesor", s:"Ingresa la clave de 4 dígitos.", n:4, ok:v=>{ if(cjHash(v, "profesor")===D.caja.pp){ CJ.profOk = true; closeSheet(); cjRender(); return; } return "Clave incorrecta."; }});
+}
+function profRender(){
+  const cu = D.caja.cu, mv = D.caja.mv;
+  if(!CJ.profOk){
+    $("#cjBody").innerHTML = `<div class="card cjc"><h2>Zona del profesor</h2><p>${D.caja.pp ? "Ingresa la clave del profesor para administrar cuentas, abonos y claves." : "Primero crea la clave del profesor. Los estudiantes no podrán entrar a esta pestaña."}</p>
+      <div class="acts"><button class="btn primary" data-a="profIn">${D.caja.pp ? "Ingresar clave" : "Crear clave"}</button></div>
+      ${D.caja.pp ? `<div class="acts"><button class="btn danger" data-a="profOlvido">Olvidé la clave</button></div>` : ""}</div>`;
+    return;
+  }
+  $("#cjBody").innerHTML = `<div class="card"><div class="acts" style="margin-top:0"><button class="btn" data-a="profCamb">Cambiar clave de profesor</button><button class="btn" data-a="profOut">Cerrar zona profesor</button></div></div>
+    <div class="card"><div class="field switch" style="padding:0"><span class="lb" style="margin:0">Modo práctica<small class="tnote" style="display:block;font-weight:400">En la caja, el estudiante calcula el saldo que le queda antes de terminar la compra o el giro</small></span><button class="tog${D.caja.prac ? " on" : ""}" data-a="prac" aria-label="Modo práctica"></button></div></div>
+    <div class="card"><h2>Agregar estudiantes</h2>
+      <label class="l" for="cjN">Nombres (uno por línea)</label><textarea id="cjN" rows="4" placeholder="Martina&#10;Benjamín&#10;Josefa" autocomplete="off"></textarea>
+      <span class="hint" style="text-align:left;margin-top:4px">Puedes pegar la lista del curso. Los nombres repetidos se omiten.</span>
+      <label class="l" for="cjS">Saldo inicial de cada uno</label><input type="text" inputmode="numeric" id="cjS" placeholder="Ej.: 20000" autocomplete="off">
+      <div class="acts"><button class="btn primary" data-a="crear">Agregar</button></div></div>
+    <div class="card"><h2>Cuentas</h2>${cu.length ? cu.map(c=>`<div class="cjr"><span><b style="color:var(--text)">${esc(c.nom)}</b><small>${c.blq ? "Bloqueada" : cjListo(c) ? "Claves creadas" : "Claves pendientes (primer uso)"} · ${c.tag ? "tarjeta vinculada" : "sin tarjeta"}</small></span><b>${clp(c.saldo)}</b></div>
+      <div class="cjpay cjsm" style="margin:2px 0 12px"><button class="btn" data-a="abonar" data-id="${esc(c.id)}">Abonar</button><button class="btn" data-a="vincular" data-id="${esc(c.id)}">Tarjeta</button>${c.blq ? `<button class="btn" data-a="desbloq" data-id="${esc(c.id)}">Desbloquear</button>` : ""}<button class="btn" data-a="restab" data-id="${esc(c.id)}">Restablecer claves</button><button class="btn danger" data-a="borrar" data-id="${esc(c.id)}">Borrar</button></div>`).join("")
+      : `<div class="empty">No hay cuentas todavía.</div>`}</div>
+    <div class="card"><h2>Movimientos de todas las cuentas</h2>${mv.length ? mv.slice(0, 150).map(m=>cjMovRow(m, true)).join("") : `<div class="empty">Aún no hay movimientos.</div>`}</div>
+    <div class="acts"><button class="btn danger" data-a="reiniciar">Reiniciar caja</button></div>`;
+}
+function cjConfirma(t, s, btn, fn){ const b = sheet(`<h2>${t}</h2><p class="muted">${s}</p><div class="acts"><button class="btn" id="cjCn">Cancelar</button><button class="btn danger" id="cjCo">${btn}</button></div>`);
+  b.querySelector("#cjCn").onclick = closeSheet; b.querySelector("#cjCo").onclick = ()=>{ fn(); closeSheet(); cjRender(); }; }
+
+/* ---------- pestañas y eventos ---------- */
+function cjRender(){
+  $$("#cjTab button").forEach(b=>b.classList.toggle("on", b.dataset.c===CJ.tab));
+  if(CJ.tab==="app") bkRender(); else if(CJ.tab==="prof") profRender(); else posRender();
+}
+function cjLeave(){ CJN.stop(); const T = CJ.T; if(T.st==="tarjeta" || T.st==="elige") T.st = "menu"; CJ.A.cid = null; CJ.profOk = false; posCerrar(); }
+$("#cjTab").onclick = e=>{ const b = e.target.closest("[data-c]"); if(!b) return; const c = b.dataset.c;
+  if(c===CJ.tab){ if(c==="pos") posRender(); return; }
+  cjLeave(); CJ.profOk = false; CJ.prev = CJ.tab; CJ.tab = c; cjRender(); if(c==="prof") profAbrir(); };
+$("#cjBody").addEventListener("input", e=>{ if(e.target.id==="bkM") CJ.A.m = e.target.value; if(e.target.id==="bkG") CJ.A.g = e.target.value; });
+$("#cjBody").addEventListener("keydown", e=>{ if(e.key==="Enter" && e.target.id==="posP") posRevisar(); });
+function cjClick(e){
+  const t = e.target.closest("[data-t]"); if(t){ posKey(t.dataset.t); return; }
+  const bb = e.target.closest("[data-b]");
+  if(bb){ const a = bb.dataset.b, A = CJ.A, c = A.cid ? cjCu(A.cid) : null;
+    if(a==="login"){ const u = cjCu(bb.dataset.id); if(u) cjLogin(u); return; }
+    if(!c){ bkRender(); return; }
+    if(a==="salir"){ A.cid = null; bkRender(); }
+    else if(["home","transf","giro","tarj","seg","movs"].indexOf(a) >= 0){ if(a==="home"){ A.m = A.g = ""; A.dest = null; } A.v = a; bkRender(); }
+    else if(a==="dest"){ A.dest = bb.dataset.id; bkRender(); }
+    else if(a==="transfOk"){ const d = cjCu(A.dest), m = cjInt(A.m);
+      if(!d){ toast("Elige a quién transferir"); return; } if(m <= 0){ toast("Escribe el monto"); return; } if(m > c.saldo){ toast("Saldo insuficiente"); return; }
+      cjAprobar(c, `Transferir ${clp(m)} a ${esc(d.nom)}`, ()=>{
+        c.saldo -= m; d.saldo += m; const g = A.g.trim();
+        cjMov(c, "transf-env", m, g || "A " + d.nom); cjMov(d, "transf-rec", m, g || "De " + c.nom); save();
+        A.comp = {tit:"Transferencia realizada", rows:[["Destinatario", d.nom], ["Monto", clp(m)], ...(g ? [["Mensaje", g]] : []), ["Saldo actual", clp(c.saldo)], ["Fecha", `${dmy(Date.now())} ${hhmm(Date.now())}`]]};
+        A.v = "comp"; A.m = A.g = ""; A.dest = null; bkRender(); }); }
+    else if(a==="giroOk"){ const m = cjInt(A.m), disp = c.saldo - cjGiros(c).reduce((s, g)=>s + g.m, 0);
+      if(m <= 0){ toast("Escribe el monto"); return; } if(m > disp){ toast("Saldo insuficiente para ese giro"); return; }
+      cjAprobar(c, `Generar un código de giro por ${clp(m)}`, ()=>{
+        let cod; do{ cod = String(Math.floor(Math.random()*1e6)).padStart(6, "0"); }while(D.caja.gc.some(g=>g.cod===cod && !g.usado && !g.anul));
+        const g = {cod, cid:c.id, m, t:Date.now()}; D.caja.gc.unshift(g); D.caja.gc = D.caja.gc.slice(0, 200); save();
+        A.comp = {tit:"Código de giro", big:cod, rows:[["Monto", clp(m)], ["Vence", `${dmy(cjVence(g))} ${hhmm(cjVence(g))}`]], nota:"En la caja: <b>2 GIRO</b> › <b>2 CON CÓDIGO</b>. El dinero se descuenta cuando se retira."};
+        A.v = "comp"; A.m = ""; bkRender(); }); }
+    else if(a==="anular"){ const g = D.caja.gc.find(x=>x.cod===bb.dataset.cod && x.cid===c.id && !x.usado); if(g){ g.anul = Date.now(); save(); toast("Código anulado"); bkRender(); } }
+    else if(a==="vinc") cjVincular(c);
+    else if(a==="cambPa") cjCambiar(c, "pa", 4, "Clave de acceso");
+    else if(a==="cambPt") cjCambiar(c, "pt", 4, "PIN de la tarjeta");
+    else if(a==="cambPc") cjCambiar(c, "pc", 6, "Clave de aprobación");
+    return;
+  }
+  const b = e.target.closest("[data-a]"); if(!b) return; const a = b.dataset.a, c = b.dataset.id ? cjCu(b.dataset.id) : null;
+  if(a==="posCu" && c){ CJN.stop(); posCard(c); }
+  else if(a==="posRev") posRevisar();
+  else if(a==="prac"){ D.caja.prac = !D.caja.prac; save(); b.classList.toggle("on", D.caja.prac); }
+  else if(a==="crear"){
+    const ns = $("#cjN").value.split(/[\n;]+/).map(s=>s.replace(/^\s*\d+[.)-]?\s+/, "").trim().slice(0, 30)).filter(Boolean);
+    if(!ns.length){ $("#cjN").focus(); return; }
+    const s0 = cjInt($("#cjS").value), ya = new Set(D.caja.cu.map(c=>c.nom.toLowerCase())); let k = 0, rep = 0;
+    ns.forEach(n=>{ if(ya.has(n.toLowerCase())){ rep++; return; } ya.add(n.toLowerCase());
+      const u = {id:newId(), nom:n, saldo:0, tag:null}; D.caja.cu.push(u); k++;
+      if(s0 > 0){ u.saldo = s0; cjMov(u, "abono", s0, "Saldo inicial"); } });
+    save(); cjRender(); toast(`${k} estudiante${k===1 ? "" : "s"} agregado${k===1 ? "" : "s"}` + (rep ? ` · ${rep} repetido${rep===1 ? "" : "s"} omitido${rep===1 ? "" : "s"}` : "")); }
+  else if(a==="vincular" && c) cjVincular(c);
+  else if(a==="desbloq" && c){ c.f = 0; c.blq = false; save(); cjRender(); toast("Cuenta desbloqueada"); }
+  else if(a==="restab" && c) cjConfirma(`¿Restablecer las claves de ${esc(c.nom)}?`, "Se borran sus tres claves y se desbloquea la cuenta. La próxima vez que entre a Mi cuenta deberá crearlas de nuevo.", "Restablecer", ()=>{ c.pa = c.pt = c.pc = null; c.f = 0; c.blq = false; save(); });
+  else if(a==="abonar" && c){ const s = sheet(`<h2>Abonar a ${esc(c.nom)}</h2><label class="l" for="cjAb">Monto en pesos</label><input type="text" inputmode="numeric" id="cjAb" autocomplete="off">
+      <div class="acts"><button class="btn" id="cjAn">Cancelar</button><button class="btn primary" id="cjAo">Abonar</button></div>`);
+    s.querySelector("#cjAn").onclick = closeSheet;
+    s.querySelector("#cjAo").onclick = ()=>{ const v = cjInt(s.querySelector("#cjAb").value); if(v <= 0){ toast("Escribe un monto"); return; }
+      c.saldo += v; cjMov(c, "abono", v, "Abono del profesor"); save(); closeSheet(); cjRender(); }; }
+  else if(a==="borrar" && c) cjConfirma(`¿Borrar la cuenta de ${esc(c.nom)}?`, "Sus movimientos quedan en el historial.", "Borrar", ()=>{ D.caja.cu = D.caja.cu.filter(x=>x!==c); save(); });
+  else if(a==="reiniciar") cjConfirma("¿Reiniciar la caja?", "Se borran todas las cuentas, claves, códigos de giro y movimientos. No se puede deshacer.", "Reiniciar", ()=>{ D.caja = {cu:[], mv:[], gc:[], prac:D.caja.prac, pp:D.caja.pp}; save(); toast("Caja reiniciada"); });
+  else if(a==="profIn") profAbrir();
+  else if(a==="profOut"){ CJ.profOk = false; cjRender(); }
+  else if(a==="profCamb") cjPad({t:"Clave del profesor: escribe la actual", s:"Para cambiarla, primero confirma la actual.", n:4, ok:v=>{ if(cjHash(v, "profesor")!==D.caja.pp) return "Clave incorrecta.";
+      cjNueva("Clave del profesor: crea la nueva", 4, "4 dígitos.", w=>{ D.caja.pp = cjHash(w, "profesor"); save(); closeSheet(); toast("Clave de profesor cambiada"); }, w=>w===v ? "Debe ser distinta de la actual." : undefined); }});
+  else if(a==="profOlvido") cjConfirma("¿Olvidaste la clave del profesor?", "La única forma de recuperarla es reiniciar la caja: se borran todas las cuentas, claves, códigos de giro y movimientos, y luego creas una clave nueva.", "Reiniciar todo", ()=>{ D.caja = {cu:[], mv:[], gc:[], prac:false}; CJ.profOk = false; save(); toast("Caja reiniciada"); });
+  else if(a==="posAbrir"){ posRender(); }
+  else if(a==="posSalir"){ cjLeave(); posCerrar(); CJ.tab = CJ.prev==="pos" ? "app" : CJ.prev; cjRender(); }
+  else if(a==="posVchX"){ CJ.T.vchX = true; posRender(); }
+}
+$("#cjBody").addEventListener("click", cjClick);
+$("#posFS").addEventListener("click", cjClick);
+
+
+cjRender();
+})();
+</script>
+</body>
+</html>

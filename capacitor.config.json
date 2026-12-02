@@ -1,0 +1,9 @@
+{
+  "appId": "cl.bancoestafo.app",
+  "appName": "BancoEstafo",
+  "webDir": "www",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force",
+    "backgroundColor": "#0f7a5c"
+  }
+}
