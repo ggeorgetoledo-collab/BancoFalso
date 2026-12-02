@@ -360,6 +360,10 @@ textarea{min-height:70px;resize:vertical}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --case:#0b4e3c;--case-dk:#06291f;--case-hi:#1d7a5f } }
 main{margin-bottom:calc(12px + env(safe-area-inset-bottom,0px))!important}
 .bk-help summary{cursor:pointer;font-family:var(--head);font-weight:700;font-size:16px;min-height:44px;display:flex;align-items:center}
+.actf{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) 42px;gap:6px;margin-top:6px;align-items:center}
+.actf input[type=text]{height:44px;font-size:15px;padding:6px 8px}
+.actf .btn{min-height:44px;padding:0;font-size:15px}
+.acth{margin-top:12px}.acth span{font-family:var(--pix);font-size:10px;letter-spacing:.03em;color:var(--muted);text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -415,6 +419,8 @@ const KEY = "bancoestafo.v1";
 let D; try{ D = JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){ D = {}; }
 if(!D.caja || !Array.isArray(D.caja.cu) || !Array.isArray(D.caja.mv)) D.caja = {cu:[{id:"cja", nom:"Estudiante A", saldo:5000, tag:null}, {id:"cjb", nom:"Estudiante B", saldo:1500, tag:null}], mv:[], gc:[], prac:false};
 if(!Array.isArray(D.caja.gc)) D.caja.gc = [];
+if(!Array.isArray(D.caja.act)) D.caja.act = [];
+if(!Array.isArray(D.caja.res)) D.caja.res = [];
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){ toast("No se pudo guardar en este teléfono"); } }
 try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
 
@@ -506,9 +512,10 @@ function cjAprobar(c, desc, fn){
 /* ---------- CAJA: terminal de pago ---------- */
 const OPT = {venta:"VENTA", giro:"GIRO CON TARJETA", girocod:"GIRO CON CÓDIGO", saldo:"CONSULTA DE SALDO"};
 function posScr(){
+  if(CJ.T.st.indexOf("act")===0) return actScr();
   const T = CJ.T, tit = OPT[T.op], m = clp(T.monto);
   switch(T.st){
-    case "menu": return `<div class="pos-t">MENÚ PRINCIPAL</div><div class="pos-menu"><span>1</span> VENTA<br><span>2</span> GIRO<br><span>3</span> CONSULTA DE SALDO</div><div class="pos-nfc">Verde: OK · amarillo: borrar · rojo: anular</div>`;
+    case "menu": return `<div class="pos-t">MENÚ PRINCIPAL</div><div class="pos-menu"><span>1</span> VENTA<br><span>2</span> GIRO<br><span>3</span> CONSULTA DE SALDO<br><span>4</span> ACTIVIDAD</div><div class="pos-nfc">Verde: OK · amarillo: borrar · rojo: anular</div>`;
     case "giromodo": return `<div class="pos-t">GIRO</div><div class="pos-menu"><span>1</span> CON TARJETA<br><span>2</span> CON CÓDIGO</div><div class="pos-s">✕ PARA VOLVER</div>`;
     case "monto": return `<div class="pos-t">${tit}</div><div class="pos-s">INGRESE MONTO</div><div class="pos-big">${m}</div><div class="pos-s">OK PARA CONTINUAR</div>`;
     case "cod": return `<div class="pos-t">${tit}</div><div class="pos-s">INGRESE CÓDIGO DE GIRO</div><div class="pos-big pos-code">${(T.cod + "______").slice(0, 6)}</div><div class="pos-s">OK PARA CONTINUAR</div>`;
@@ -610,8 +617,10 @@ function posRevisar(){
 }
 function posKey(k){
   const T = CJ.T, dig = /^\d$/.test(k);
+  if(T.st.indexOf("act")===0){ actKey(k); return; }
   switch(T.st){
     case "menu":
+      if(k==="4"){ T.vch = null; T.st = "actsel"; break; }
       if(k==="1"){ T.op = "venta"; T.monto = 0; T.vch = null; T.st = "monto"; }
       else if(k==="2"){ T.vch = null; T.st = "giromodo"; }
       else if(k==="3"){ T.op = "saldo"; T.monto = 0; T.vch = null; if(!D.caja.cu.length){ posMsg(["SIN CUENTAS", "CREE CUENTAS", "pos-no", "EN LA PESTAÑA PROFESOR"], "menu"); return; } posEsperar(); return; }
@@ -768,6 +777,7 @@ function profRender(){
   }
   $("#cjBody").innerHTML = `<div class="card"><div class="acts" style="margin-top:0"><button class="btn" data-a="profCamb">Cambiar clave de profesor</button><button class="btn" data-a="profOut">Cerrar zona profesor</button></div></div>
     <div class="card"><div class="field switch" style="padding:0"><span class="lb" style="margin:0">Modo práctica<small class="tnote" style="display:block;font-weight:400">En la caja, el estudiante calcula el saldo que le queda antes de terminar la compra o el giro</small></span><button class="tog${D.caja.prac ? " on" : ""}" data-a="prac" aria-label="Modo práctica"></button></div></div>
+    ${actCard()}
     <div class="card"><h2>Agregar estudiantes</h2>
       <label class="l" for="cjN">Nombres (uno por línea)</label><textarea id="cjN" rows="4" placeholder="Martina&#10;Benjamín&#10;Josefa" autocomplete="off"></textarea>
       <span class="hint" style="text-align:left;margin-top:4px">Puedes pegar la lista del curso. Los nombres repetidos se omiten.</span>
@@ -782,12 +792,173 @@ function profRender(){
 function cjConfirma(t, s, btn, fn){ const b = sheet(`<h2>${t}</h2><p class="muted">${s}</p><div class="acts"><button class="btn" id="cjCn">Cancelar</button><button class="btn danger" id="cjCo">${btn}</button></div>`);
   b.querySelector("#cjCn").onclick = closeSheet; b.querySelector("#cjCo").onclick = ()=>{ fn(); closeSheet(); cjRender(); }; }
 
+/* ---------- ACTIVIDADES de práctica: el profesor arma compras con el saldo que tendrá el estudiante en cada una ---------- */
+/* Se juegan en la caja (opción 4). Usan un saldo de práctica: no cambian los saldos ni los movimientos reales. */
+const actDe = id=>D.caja.act.find(a=>a.id===id);
+const ACL = `<svg class="pos-cl" viewBox="0 0 40 24" aria-hidden="true"><path d="M8 6a8 8 0 0 1 0 12M14 3a13 13 0 0 1 0 18M20 0.5a17 17 0 0 1 0 23"/></svg>`;
+function actChips(list){ return `<div class="pos-chips">${list.filter(Boolean).map(c=>`<button data-a="actCu" data-id="${esc(c.id)}">${esc(c.nom)}</button>`).join("")}</div>`; }
+function actScr(){
+  const T = CJ.T, A = actDe(T.act), e = A && A.ej[T.ai], c = cjCu(T.cid), n = A ? A.ej.length : 0;
+  const cab = A ? `<div class="pos-t">${esc(A.nom.toUpperCase())}${e && T.st!=="actquien" && T.st!=="actfin" ? ` · COMPRA ${T.ai + 1} DE ${n}` : ""}</div>` : "";
+  const info = e ? `<div class="pos-s">${esc(c ? c.nom.toUpperCase() : "")} · EN CUENTA ${clp(e.s)}</div><div class="pos-mid">${esc(e.d.toUpperCase())}: ${clp(e.p)}</div>` : "";
+  const nota = (txt, def, ok)=>`<div class="pos-s ${txt ? (ok ? "pos-ok" : "pos-no") : ""}">${esc(txt) || def}</div>`;
+  switch(T.st){
+    case "actsel": return `<div class="pos-t">ACTIVIDADES</div>${D.caja.act.length ? `<div class="pos-menu">${D.caja.act.slice(0, 9).map((a, i)=>`<span>${i + 1}</span> ${esc(a.nom.toUpperCase())} (${a.ej.length})`).join("<br>")}</div>` : `<div class="pos-mid">SIN ACTIVIDADES</div><div class="pos-s">EL PROFESOR LAS CREA EN LA PESTAÑA PROFESOR</div>`}<div class="pos-s">✕ PARA VOLVER</div>`;
+    case "actquien": return `${cab}<div class="pos-mid">¿QUIÉN PARTICIPA?</div><div class="pos-s">ACERQUE SU TARJETA O ELIJA SU NOMBRE</div><div class="pos-nfc" id="posN">${esc(T.nfc)}</div>${actChips(D.caja.cu)}`;
+    case "actmonto": return `${cab}${info}<div class="pos-s">INGRESE EL MONTO A COBRAR</div><div class="pos-big">${clp(T.monto)}</div>${nota(T.pm, "OK PARA CONTINUAR")}`;
+    case "acttarjeta": return `${cab}${info}${ACL}<div class="pos-s">ACERQUE SU TARJETA</div><div class="pos-nfc" id="posN">${esc(T.nfc)}</div>${actChips([c])}`;
+    case "actpin": return `${cab}${info}<div class="pos-s">INGRESE PIN</div><div class="pos-big pos-code">${"●".repeat(T.pin.length) + "○".repeat(4 - T.pin.length)}</div>${nota(T.pm, "OK PARA CONFIRMAR")}`;
+    case "actprac": return e.s >= e.p
+      ? `${cab}${info}<div class="pos-mid">¿CUÁNTO LE QUEDARÁ?</div><div class="pos-big">${T.ans ? clp(cjInt(T.ans)) : "$ _"}</div>${nota(T.pm, "ESCRIBA Y PRESIONE OK", T.pm.indexOf("CORRECTO")===0)}`
+      : `${cab}${info}<div class="pos-mid">¿LE ALCANZA EL SALDO?</div><div class="pos-menu"><span>1</span> SÍ<br><span>2</span> NO</div>${nota(T.pm, "ELIJA 1 O 2", T.pm.indexOf("CORRECTO")===0)}`;
+    case "actres": { const ok = e.s >= e.p;
+      return `${cab}<div class="pos-mid ${ok ? "pos-ok" : "pos-no"}">${ok ? "APROBADA" : "RECHAZADA"}</div><div class="pos-big">${clp(e.p)}</div><div class="pos-s">${ok ? "LE QUEDAN " + clp(e.s - e.p) : "SALDO INSUFICIENTE"}</div><div class="pos-s">OK: ${T.ai + 1 < n ? "SIGUIENTE COMPRA" : "VER RESULTADO"}</div>`; }
+    case "actfin": return `${cab}<div class="pos-mid pos-ok">ACTIVIDAD TERMINADA</div><div class="pos-s">${esc(c ? c.nom.toUpperCase() : "")}</div><div class="pos-big">${T.acu.ok1}/${n}</div><div class="pos-s">SIN ERRORES · ${T.acu.err} ERROR${T.acu.err===1 ? "" : "ES"} EN TOTAL</div><div class="pos-s">OK PARA TERMINAR</div>`;
+  }
+  return "";
+}
+function actNfc(fn){
+  const T = CJ.T; T.nfc = "Activando el lector…"; posRender();
+  CJN.start(d=>{ const id = String(d.id || ""); fn(d.fijo && id ? D.caja.cu.find(x=>x.tag===id) || null : null); }, m=>{ T.nfc = m; const e = $("#posN"); if(e) e.textContent = m; });
+}
+function actIniciar(id){ const T = CJ.T; T.act = id; T.ai = 0; T.acu = {ok1:0, err:0}; T.vch = null; T.cid = null; T.st = "actquien"; actNfc(actElegir); }
+function actElegir(c){
+  const T = CJ.T; if(T.st!=="actquien") return;
+  if(!c){ actNfc(actElegir); T.nfc = "Tarjeta no reconocida: toca el nombre."; posRender(); return; }
+  CJN.stop();
+  if(c.blq){ posMsg(["ACTIVIDAD", "CUENTA BLOQUEADA", "pos-no", "CONSULTE AL PROFESOR"], "menu"); return; }
+  if(!c.pt){ posMsg(["ACTIVIDAD", "TARJETA NO ACTIVADA", "pos-no", "CREE SU PIN EN MI CUENTA"], "menu"); return; }
+  T.cid = c.id; actEj();
+}
+function actEj(){ const T = CJ.T; T.monto = 0; T.pm = ""; T.pin = ""; T.ans = ""; T.int = 0; T.cur = 0; T.vch = null; T.st = "actmonto"; posRender(); }
+function actTarjeta(c){
+  const T = CJ.T; if(T.st!=="acttarjeta") return;
+  if(!c || c.id!==T.cid){ const yo = cjCu(T.cid); actNfc(actTarjeta); T.nfc = c ? `Esa tarjeta no es de ${yo.nom}.` : "Tarjeta no reconocida: toca el nombre."; posRender(); return; }
+  CJN.stop(); T.pin = ""; T.pm = ""; T.st = "actpin"; posRender();
+}
+function actFallo(){ const T = CJ.T; T.cur++; T.acu.err++; T.int++; }
+function actPin(){
+  const T = CJ.T, c = cjCu(T.cid);
+  if(cjHash(T.pin, c.id + "pt")===c.pt){ c.f = 0; save(); T.pin = ""; T.ans = ""; T.pm = ""; T.int = 0; T.st = "actprac"; posRender(); return; }
+  const q = cjFallo(c); T.pin = "";
+  if(c.blq){ posMsg(["PIN INCORRECTO", "TARJETA BLOQUEADA", "pos-no", "CONSULTE AL PROFESOR"], "menu"); return; }
+  T.pm = `PIN INCORRECTO · QUEDAN ${q} INTENTO${q===1 ? "" : "S"}`; posRender();
+}
+function actRevisar(){
+  const T = CJ.T, e = actDe(T.act).ej[T.ai]; if(!T.ans) return;
+  const v = cjInt(T.ans), r = e.s - e.p;
+  if(v===r){ T.pm = "CORRECTO"; posRender(); actBien(); return; }
+  actFallo(); T.ans = "";
+  T.pm = (v > r ? "ES MENOS QUE ESO" : "ES MÁS QUE ESO") + (T.int >= 2 ? ` · PISTA: ${clp(e.s)} − ${clp(e.p)}` : " · INTENTE DE NUEVO");
+  posRender();
+}
+function actBien(){
+  const T = CJ.T, A = actDe(T.act), e = A.ej[T.ai], c = cjCu(T.cid), ai = T.ai;
+  if(!T.cur) T.acu.ok1++;
+  setTimeout(()=>{
+    if(T.st!=="actprac" || T.ai!==ai) return;
+    const ok = e.s >= e.p;
+    T.vchX = false;
+    T.vch = {tit:"ACTIVIDAD · " + A.nom.toUpperCase(), fecha:`${dmy(Date.now())}  ${hhmm(Date.now())}`, nom:c.nom, medio:["TARJETA", c.tag ? "••••" + c.tag.replace(/:/g, "").slice(-4).toUpperCase() : "SIMULADA"], m:e.p, ok, aut:String(100000 + Math.floor(Math.random()*900000)), s:ok ? e.s - e.p : e.s};
+    T.st = "actres"; posRender();
+  }, 900);
+}
+function actTerminar(){
+  const T = CJ.T, A = actDe(T.act), c = cjCu(T.cid);
+  D.caja.res.unshift({t:Date.now(), cid:T.cid, nom:c ? c.nom : "", act:A.nom, tot:A.ej.length, ok1:T.acu.ok1, err:T.acu.err});
+  if(D.caja.res.length > 300) D.caja.res.length = 300;
+  save(); T.vch = null; T.st = "actfin"; posRender();
+}
+function actSalir(){ CJN.stop(); posMsg(["ACTIVIDAD", "CANCELADA", "pos-no", "NO SE GUARDA EL RESULTADO"], "menu"); }
+function actKey(k){
+  const T = CJ.T, dig = /^\d$/.test(k), A = actDe(T.act), e = A && A.ej[T.ai];
+  switch(T.st){
+    case "actsel":
+      if(dig && k!=="0"){ const a = D.caja.act[Number(k) - 1]; if(!a) return;
+        if(!D.caja.cu.length){ posMsg(["SIN CUENTAS", "CREE CUENTAS", "pos-no", "EN LA PESTAÑA PROFESOR"], "menu"); return; }
+        actIniciar(a.id); return; }
+      if(k==="x") T.st = "menu"; else return; break;
+    case "actquien": if(k==="x"){ CJN.stop(); T.st = "menu"; } else return; break;
+    case "actmonto":
+      if(dig){ T.monto = Math.min(cjInt(String(T.monto || "") + k), 9999999); T.pm = ""; }
+      else if(k==="b") T.monto = Math.floor(T.monto/10);
+      else if(k==="x"){ actSalir(); return; }
+      else if(k==="ok"){ if(T.monto <= 0) return;
+        if(T.monto!==e.p){ actFallo(); T.pm = `EL MONTO NO COINCIDE CON EL PRECIO${T.int >= 2 ? " (" + clp(e.p) + ")" : ""}`; T.monto = 0; break; }
+        T.st = "acttarjeta"; actNfc(actTarjeta); return; }
+      else return; break;
+    case "acttarjeta": if(k==="x"){ actSalir(); } return;
+    case "actpin":
+      if(dig && T.pin.length < 4){ T.pin += k; T.pm = ""; } else if(k==="b") T.pin = T.pin.slice(0, -1); else if(k==="x"){ actSalir(); return; }
+      else if(k==="ok" && T.pin.length===4){ actPin(); return; } else return; break;
+    case "actprac":
+      if(T.pm==="CORRECTO" || T.pm.indexOf("CORRECTO:")===0) return;
+      if(k==="x"){ actSalir(); return; }
+      if(e.s >= e.p){
+        if(dig && T.ans.length < 8){ T.ans += k; T.pm = ""; } else if(k==="b") T.ans = T.ans.slice(0, -1); else if(k==="ok"){ actRevisar(); return; } else return;
+      } else {
+        if(k==="2"){ T.pm = "CORRECTO: NO LE ALCANZA"; posRender(); actBien(); return; }
+        if(k==="1"){ actFallo(); T.pm = `NO: TIENE ${clp(e.s)} Y LA COMPRA CUESTA ${clp(e.p)}`; } else return;
+      }
+      break;
+    case "actres": if(k==="ok"){ if(T.ai + 1 < A.ej.length){ T.ai++; actEj(); } else actTerminar(); return; } if(k==="x"){ actSalir(); } return;
+    case "actfin": if(k==="ok" || k==="x") T.st = "menu"; else return; break;
+    default: return;
+  }
+  posRender();
+}
+
+/* editor del profesor */
+function actEditar(a){
+  const ed = a ? JSON.parse(JSON.stringify(a)) : {id:newId(), nom:"", ej:[{d:"", p:"", s:""}]};
+  const fila = (e, i)=>`<div class="actf"><input type="text" class="aD" placeholder="Ej.: Cuaderno" value="${esc(e.d)}" maxlength="30" aria-label="Compra ${i + 1}"><input type="text" inputmode="numeric" class="aP" placeholder="1990" value="${esc(e.p)}" aria-label="Precio ${i + 1}"><input type="text" inputmode="numeric" class="aS" placeholder="5000" value="${esc(e.s)}" aria-label="Saldo ${i + 1}"><button class="btn" data-x="${i}" aria-label="Quitar compra ${i + 1}">✕</button></div>`;
+  const b = sheet(`<h2>${a ? "Editar" : "Nueva"} actividad</h2><label class="l" for="aN">Nombre de la actividad</label><input type="text" id="aN" maxlength="30" value="${esc(ed.nom)}" placeholder="Ej.: Compras en el kiosco">
+    <div class="actf acth"><span>Compra</span><span>Precio</span><span>Saldo en cuenta</span><span></span></div><div id="aF"></div>
+    <div class="acts"><button class="btn" id="aMas">+ Agregar compra</button></div>
+    <span class="hint" style="text-align:left">El saldo es lo que tendrá el estudiante en su cuenta justo antes de esa compra. Si es menor que el precio, el estudiante tiene que darse cuenta de que no le alcanza.</span>
+    <div class="acts"><button class="btn" id="aX">Cancelar</button><button class="btn primary" id="aOk">Guardar</button></div>`);
+  const leer = ()=>{ ed.nom = b.querySelector("#aN").value; ed.ej = Array.from(b.querySelectorAll(".actf:not(.acth)")).map(r=>({d:r.querySelector(".aD").value, p:r.querySelector(".aP").value, s:r.querySelector(".aS").value})); };
+  const pintar = ()=>{ b.querySelector("#aF").innerHTML = ed.ej.map(fila).join(""); };
+  pintar();
+  b.querySelector("#aMas").onclick = ()=>{ leer(); ed.ej.push({d:"", p:"", s:""}); pintar(); const r = b.querySelectorAll(".aD"); r[r.length - 1].focus(); };
+  b.querySelector("#aF").onclick = e=>{ const x = e.target.closest("[data-x]"); if(!x) return; leer(); ed.ej.splice(Number(x.dataset.x), 1); if(!ed.ej.length) ed.ej.push({d:"", p:"", s:""}); pintar(); };
+  b.querySelector("#aX").onclick = closeSheet;
+  b.querySelector("#aOk").onclick = ()=>{
+    leer(); const nom = ed.nom.trim(); if(!nom){ toast("Ponle un nombre a la actividad"); return; }
+    const ej = [];
+    for(const e of ed.ej){
+      if(!e.d.trim() && !String(e.p).trim() && !String(e.s).trim()) continue;
+      const p = cjInt(e.p), s = cjInt(e.s);
+      if(!e.d.trim() || p <= 0 || !String(e.s).trim()){ toast("Cada compra necesita nombre, precio y saldo"); return; }
+      ej.push({d:e.d.trim(), p, s});
+    }
+    if(!ej.length){ toast("Agrega al menos una compra"); return; }
+    const o = {id:ed.id, nom, ej}, i = D.caja.act.findIndex(x=>x.id===o.id);
+    if(i >= 0) D.caja.act[i] = o; else D.caja.act.push(o);
+    save(); closeSheet(); cjRender(); toast("Actividad guardada");
+  };
+}
+function actResultados(){
+  const r = D.caja.res;
+  const b = sheet(`<h2>Resultados de actividades</h2><div style="max-height:55vh;overflow:auto">${r.map(x=>`<div class="cjr"><span><b style="color:var(--text)">${esc(x.nom)}</b><small>${esc(x.act)} · ${dmy(x.t)} ${hhmm(x.t)} · ${x.err} error${x.err===1 ? "" : "es"}</small></span><b>${x.ok1}/${x.tot}<small>sin errores</small></b></div>`).join("") || `<div class="empty">Aún no hay resultados.</div>`}</div>
+    <div class="acts"><button class="btn danger" id="arB">Borrar resultados</button><button class="btn primary" id="arO">Listo</button></div>`);
+  b.querySelector("#arO").onclick = closeSheet;
+  b.querySelector("#arB").onclick = ()=>{ D.caja.res = []; save(); closeSheet(); cjRender(); toast("Resultados borrados"); };
+}
+function actCard(){
+  const L = D.caja.act;
+  return `<div class="card"><h2>Actividades de práctica</h2><p class="tnote" style="margin:0 0 6px">Compras que el estudiante paga una tras otra en la caja (opción <b>4 ACTIVIDAD</b>), con el saldo que tú fijas para cada una. No cambian los saldos reales.</p>
+    ${L.map(a=>`<div class="cjr"><span><b style="color:var(--text)">${esc(a.nom)}</b><small>${a.ej.length} compra${a.ej.length===1 ? "" : "s"}: ${esc(a.ej.slice(0, 3).map(e=>e.d).join(", "))}${a.ej.length > 3 ? "…" : ""}</small></span><b><small><button class="btn" data-a="actEdit" data-id="${esc(a.id)}" style="min-height:36px;font-size:13px;padding:0 10px">Editar</button> <button class="btn danger" data-a="actBorrar" data-id="${esc(a.id)}" style="min-height:36px;font-size:13px;padding:0 10px">Borrar</button></small></b></div>`).join("")}
+    ${L.length > 9 ? `<p class="tnote">La caja muestra las primeras 9 actividades.</p>` : ""}
+    <div class="acts"><button class="btn primary" data-a="actNueva">Nueva actividad</button><button class="btn" data-a="actRes">Resultados${D.caja.res.length ? ` (${D.caja.res.length})` : ""}</button></div></div>`;
+}
+
 /* ---------- pestañas y eventos ---------- */
 function cjRender(){
   $$("#cjTab button").forEach(b=>b.classList.toggle("on", b.dataset.c===CJ.tab));
   if(CJ.tab==="app") bkRender(); else if(CJ.tab==="prof") profRender(); else posRender();
 }
-function cjLeave(){ CJN.stop(); const T = CJ.T; if(T.st==="tarjeta" || T.st==="elige") T.st = "menu"; CJ.A.cid = null; CJ.profOk = false; posCerrar(); }
+function cjLeave(){ CJN.stop(); const T = CJ.T; if(T.st==="tarjeta" || T.st==="elige" || (T.st.indexOf("act")===0 && T.st!=="actfin")) T.st = "menu"; CJ.A.cid = null; CJ.profOk = false; posCerrar(); }
 $("#cjTab").onclick = e=>{ const b = e.target.closest("[data-c]"); if(!b) return; const c = b.dataset.c;
   if(c===CJ.tab){ if(c==="pos") posRender(); return; }
   cjLeave(); CJ.profOk = false; CJ.prev = CJ.tab; CJ.tab = c; cjRender(); if(c==="prof") profAbrir(); };
@@ -859,6 +1030,11 @@ function cjClick(e){
       cjNueva("Clave del profesor: crea la nueva", 4, "4 dígitos.", w=>{ D.caja.pp = cjHash(w, "profesor"); save(); closeSheet(); toast("Clave de profesor cambiada"); }, w=>w===v ? "Debe ser distinta de la actual." : undefined); }});
   else if(a==="profOlvido") cjConfirma("¿Olvidaste la clave del profesor?", "La única forma de recuperarla es reiniciar la caja: se borran todas las cuentas, claves, códigos de giro y movimientos, y luego creas una clave nueva.", "Reiniciar todo", ()=>{ D.caja = {cu:[], mv:[], gc:[], prac:false}; CJ.profOk = false; save(); toast("Caja reiniciada"); });
   else if(a==="posAbrir"){ posRender(); }
+  else if(a==="actCu" && c){ if(CJ.T.st==="actquien") actElegir(c); else if(CJ.T.st==="acttarjeta") actTarjeta(c); }
+  else if(a==="actNueva") actEditar(null);
+  else if(a==="actEdit"){ const x = actDe(b.dataset.id); if(x) actEditar(x); }
+  else if(a==="actBorrar"){ const x = actDe(b.dataset.id); if(x) cjConfirma(`¿Borrar la actividad «${esc(x.nom)}»?`, "Los resultados ya guardados se mantienen.", "Borrar", ()=>{ D.caja.act = D.caja.act.filter(y=>y!==x); save(); }); }
+  else if(a==="actRes") actResultados();
   else if(a==="posSalir"){ cjLeave(); posCerrar(); CJ.tab = CJ.prev==="pos" ? "app" : CJ.prev; cjRender(); }
   else if(a==="posVchX"){ CJ.T.vchX = true; posRender(); }
 }
