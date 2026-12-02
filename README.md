@@ -1,26 +1,16 @@
 # BancoEstafo
 
-Banco ficticio para practicar educación financiera en clases: **todo el dinero es ficticio** y los comprobantes dicen "simulación". Cada estudiante usa la app en su propio teléfono; las cuentas y movimientos se guardan en una **planilla de Google Drive** del profesor, y un script de Google Apps Script vinculado a esa planilla aplica las reglas.
+Banco ficticio para practicar educación financiera en clases: **todo el dinero es ficticio** y los comprobantes dicen "simulación".
 
-- **Mi cuenta**: saldo y movimientos, **cobrar** con un código de 6 dígitos (para el negocio de cada estudiante), **pagar con código**, **transferir** y **giro sin tarjeta**. Cada operación se aprueba con la clave de aprobación de 6 dígitos.
-- **Caja** (pantalla completa): el teléfono de quien vende funciona como terminal (1 Venta, 2 Giro, 3 Consulta de saldo). El comprador acerca su tarjeta vinculada o se le busca por nombre, y escribe su PIN. Los giros solo se entregan en la caja de un profesor. Modo práctica con la tecla `*`.
-- **Profesor**: agregar estudiantes por curso (pegando la lista), entregar códigos de activación, **abonar dinero** (solo profesores y administrador pueden crearlo), desbloquear cuentas, dar un código nuevo (teléfono nuevo o claves olvidadas) y vincular tarjetas. El **administrador** además agrega profesores.
+- **Caja** (pantalla completa): terminal de pago genérico con teclado. 1 Venta, 2 Giro (con tarjeta o con código), 3 Consulta de saldo. Con tarjeta pide el PIN. Modo práctica: antes de terminar, el estudiante calcula el saldo que le queda.
+- **Mi cuenta**: cada estudiante ve su saldo y movimientos, transfiere y genera giros sin tarjeta. En el primer uso crea su clave de acceso (4 dígitos), el PIN de su tarjeta (4) y su clave de aprobación (6), que aprueba transferencias y giros; puede cambiarlas en Seguridad. Tres errores seguidos bloquean la cuenta.
+- **Profesor** (con clave): agregar estudiantes (se puede pegar la lista del curso), abonar dinero, vincular tarjetas, desbloquear, restablecer claves y ver todos los movimientos.
 
-Seguridad: las claves (acceso de 4 dígitos, PIN de tarjeta de 4 y aprobación de 6) se guardan con hash en la planilla y se revisan en el servidor; tres errores seguidos bloquean la cuenta; cada teléfono queda vinculado a una sola cuenta con una llave propia; si la app pasa más de 5 minutos en segundo plano vuelve a pedir la clave. Se pueden vincular tarjetas existentes (Bip!, TNE, credenciales): solo se lee el número del chip.
-
-## Instalar la base de datos (una vez, desde un computador)
-
-1. En Google Drive, crea una planilla nueva (por ejemplo "BancoEstafo - datos"). Conviene usar una cuenta personal de Gmail: algunas cuentas de colegio no permiten publicar aplicaciones web para "cualquier usuario".
-2. En la planilla: **Extensiones › Apps Script**. Borra el código que aparece y pega todo el archivo [`apps-script/Codigo.gs`](apps-script/Codigo.gs). Guarda.
-3. Arriba, elige la función **configurar** y presiona **Ejecutar**. Acepta los permisos (Google avisará que la app no está verificada: *Configuración avanzada › Ir a…*). Se crean las hojas Usuarios, Movimientos y Codigos.
-4. **Implementar › Nueva implementación**, tipo **Aplicación web**. *Ejecutar como:* Yo. *Quién tiene acceso:* Cualquier usuario. Implementar y copia la **URL de la aplicación web** (termina en `/exec`).
-5. Abre la app, pega la URL en **Conectar** y crea el **administrador**. Luego, en **Profesor**, agrega a los estudiantes y entrega a cada uno su código de activación.
-
-Si después cambias el script, usa **Implementar › Gestionar implementaciones › Editar › Nueva versión** para que la URL siga siendo la misma.
+Se pueden vincular tarjetas que ya existen (Bip!, TNE, credenciales): solo se lee el número del chip, nunca datos de cuentas reales. Las tarjetas bancarias que cambian su número en cada toque igual sirven eligiendo al titular. Los datos se guardan solo en el teléfono donde se usa la app.
 
 **App Android (APK):** https://github.com/ggeorgetoledo-collab/BancoFalso/releases/download/apk/BancoEstafo.apk
 
-**Versión web** (si GitHub Pages está activado): https://ggeorgetoledo-collab.github.io/BancoFalso/
+**Versión web:** https://ggeorgetoledo-collab.github.io/BancoFalso/ (el NFC solo funciona en Chrome para Android).
 
 El APK se compila solo con GitHub Actions (`.github/workflows/apk.yml`) usando Capacitor: `apk/preparar.sh` arma el proyecto Android desde `index.html`, con el lector NFC nativo (`apk/NfcLector.java`). `apk/iconos.py` genera los íconos de `apk/res`.
 
