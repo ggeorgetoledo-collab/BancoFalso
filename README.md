@@ -4,7 +4,7 @@ Banco ficticio para practicar educación financiera en clases: **todo el dinero 
 
 - **Caja** (pantalla completa): terminal de pago genérico con teclado. 1 Venta, 2 Giro (con tarjeta o con código), 3 Consulta de saldo. Con tarjeta pide el PIN. Modo práctica: antes de terminar, el estudiante calcula el saldo que le queda.
 - **Mi cuenta**: cada estudiante ve su saldo y movimientos, transfiere y genera giros sin tarjeta. En el primer uso crea su clave de acceso (4 dígitos), el PIN de su tarjeta (4) y su clave de aprobación (6), que aprueba transferencias y giros; puede cambiarlas en Seguridad. Tres errores seguidos bloquean la cuenta.
-- **Profesor** (con clave): agregar estudiantes (se puede pegar la lista del curso), abonar dinero, vincular tarjetas, desbloquear, restablecer claves y ver todos los movimientos.
+- **Profesor** (con clave): agregar estudiantes (se puede pegar la lista del curso), abonar o descontar dinero, vincular tarjetas, desbloquear, restablecer claves y ver todos los movimientos.
 
 Se pueden vincular tarjetas que ya existen (Bip!, TNE, credenciales): solo se lee el número del chip, nunca datos de cuentas reales. Las tarjetas bancarias que cambian su número en cada toque igual sirven eligiendo al titular. Los datos se guardan solo en el teléfono donde se usa la app.
 

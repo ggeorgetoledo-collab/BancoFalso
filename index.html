@@ -643,7 +643,7 @@ function posKey(k){
 }
 
 /* ---------- MI CUENTA: app del banco ficticio ---------- */
-const MV = {compra:["Compra", -1], giro:["Giro", -1], "transf-env":["Transferencia enviada", -1], "transf-rec":["Transferencia recibida", 1], abono:["Abono", 1], rechazo:["Rechazada", 0]};
+const MV = {compra:["Compra", -1], giro:["Giro", -1], "transf-env":["Transferencia enviada", -1], "transf-rec":["Transferencia recibida", 1], abono:["Abono", 1], descuento:["Descuento del profesor", -1], rechazo:["Rechazada", 0]};
 function cjMovRow(m, conNom){
   const tp = m.tipo || (m.ab ? "abono" : m.ok===false ? "rechazo" : "compra"), d = MV[tp] || MV.compra, cuando = `${dmy(m.t)} ${hhmm(m.t)}`;
   return `<div class="cjr"><span><b style="color:var(--text)">${esc(conNom ? m.nom : (m.g || d[0]))}</b><small>${conNom ? esc(m.g || d[0]) + " · " : ""}${cuando}</small></span>
@@ -774,7 +774,7 @@ function profRender(){
       <label class="l" for="cjS">Saldo inicial de cada uno</label><input type="text" inputmode="numeric" id="cjS" placeholder="Ej.: 20000" autocomplete="off">
       <div class="acts"><button class="btn primary" data-a="crear">Agregar</button></div></div>
     <div class="card"><h2>Cuentas</h2>${cu.length ? cu.map(c=>`<div class="cjr"><span><b style="color:var(--text)">${esc(c.nom)}</b><small>${c.blq ? "Bloqueada" : cjListo(c) ? "Claves creadas" : "Claves pendientes (primer uso)"} · ${c.tag ? "tarjeta vinculada" : "sin tarjeta"}</small></span><b>${clp(c.saldo)}</b></div>
-      <div class="cjpay cjsm" style="margin:2px 0 12px"><button class="btn" data-a="abonar" data-id="${esc(c.id)}">Abonar</button><button class="btn" data-a="vincular" data-id="${esc(c.id)}">Tarjeta</button>${c.blq ? `<button class="btn" data-a="desbloq" data-id="${esc(c.id)}">Desbloquear</button>` : ""}<button class="btn" data-a="restab" data-id="${esc(c.id)}">Restablecer claves</button><button class="btn danger" data-a="borrar" data-id="${esc(c.id)}">Borrar</button></div>`).join("")
+      <div class="cjpay cjsm" style="margin:2px 0 12px"><button class="btn" data-a="abonar" data-id="${esc(c.id)}">Abonar</button><button class="btn" data-a="descontar" data-id="${esc(c.id)}">Descontar</button><button class="btn" data-a="vincular" data-id="${esc(c.id)}">Tarjeta</button>${c.blq ? `<button class="btn" data-a="desbloq" data-id="${esc(c.id)}">Desbloquear</button>` : ""}<button class="btn" data-a="restab" data-id="${esc(c.id)}">Restablecer claves</button><button class="btn danger" data-a="borrar" data-id="${esc(c.id)}">Borrar</button></div>`).join("")
       : `<div class="empty">No hay cuentas todavía.</div>`}</div>
     <div class="card"><h2>Movimientos de todas las cuentas</h2>${mv.length ? mv.slice(0, 150).map(m=>cjMovRow(m, true)).join("") : `<div class="empty">Aún no hay movimientos.</div>`}</div>
     <div class="acts"><button class="btn danger" data-a="reiniciar">Reiniciar caja</button></div>`;
@@ -843,6 +843,14 @@ function cjClick(e){
     s.querySelector("#cjAn").onclick = closeSheet;
     s.querySelector("#cjAo").onclick = ()=>{ const v = cjInt(s.querySelector("#cjAb").value); if(v <= 0){ toast("Escribe un monto"); return; }
       c.saldo += v; cjMov(c, "abono", v, "Abono del profesor"); save(); closeSheet(); cjRender(); }; }
+  else if(a==="descontar" && c){ const s = sheet(`<h2>Descontar a ${esc(c.nom)}</h2><p class="muted">Saldo actual: <b>${clp(c.saldo)}</b>. El dinero descontado sale del banco.</p>
+      <label class="l" for="cjDm">Monto en pesos</label><input type="text" inputmode="numeric" id="cjDm" autocomplete="off">
+      <label class="l" for="cjDg">Motivo (opcional)</label><input type="text" id="cjDg" maxlength="40" placeholder="Ej.: Multa por atraso" autocomplete="off">
+      <div class="acts"><button class="btn" id="cjDn">Cancelar</button><button class="btn danger" id="cjDo">Descontar</button></div>`);
+    s.querySelector("#cjDn").onclick = closeSheet;
+    s.querySelector("#cjDo").onclick = ()=>{ const v = cjInt(s.querySelector("#cjDm").value); if(v <= 0){ toast("Escribe un monto"); return; }
+      if(v > c.saldo){ toast(`No puedes descontar más que su saldo (${clp(c.saldo)})`); return; }
+      c.saldo -= v; cjMov(c, "descuento", v, s.querySelector("#cjDg").value.trim() || "Descuento del profesor"); save(); closeSheet(); cjRender(); toast(`Se descontaron ${clp(v)} a ${c.nom}`); }; }
   else if(a==="borrar" && c) cjConfirma(`¿Borrar la cuenta de ${esc(c.nom)}?`, "Sus movimientos quedan en el historial.", "Borrar", ()=>{ D.caja.cu = D.caja.cu.filter(x=>x!==c); save(); });
   else if(a==="reiniciar") cjConfirma("¿Reiniciar la caja?", "Se borran todas las cuentas, claves, códigos de giro y movimientos. No se puede deshacer.", "Reiniciar", ()=>{ D.caja = {cu:[], mv:[], gc:[], prac:D.caja.prac, pp:D.caja.pp}; save(); toast("Caja reiniciada"); });
   else if(a==="profIn") profAbrir();
