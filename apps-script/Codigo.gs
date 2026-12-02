@@ -183,7 +183,7 @@ function credVista(k) {
 /* ---------- acciones ---------- */
 const ESCRIBE = ["crearAdmin", "activarClaves", "login", "transferir", "cobroCrear", "cobroPagar", "cobroAnular", "giroCrear", "giroAnular",
   "tarjetaVincular", "cambiarClave", "cajaSaldo", "cajaVenta", "cajaGiro", "cajaGiroCodigoOk", "profCrear", "profAbonar", "profRestablecer",
-  "profDesbloquear", "profTarjeta", "profDesactivar", "adminProfesor", "profDescontar", "cajaPin", "actGuardar", "actBorrar", "actResultado", "cajaVentaCredito", "creditoPagarCuota", "creditoPrepagar", "profCreditoConfig", "profCobrarCuotas"];
+  "profDesbloquear", "profTarjeta", "profDesactivar", "adminProfesor", "profDescontar", "cajaPin", "actGuardar", "actBorrar", "actResultado", "profClaves", "cajaVentaCredito", "creditoPagarCuota", "creditoPrepagar", "profCreditoConfig", "profCobrarCuotas"];
 
 const API = {
   estado() { return {hayAdmin: usuarios().some(u => u.rol === "admin")}; },
@@ -239,7 +239,7 @@ const API = {
 
   transferir(q) {
     const {u, us} = quien(q); verificar(u, "pc", q.pc);
-    const d = us.find(x => x.id === String(q.a) && x.estado === "activo");
+    const d = us.find(x => x.id === String(q.dest) && x.estado === "activo");
     if (!d || d.id === u.id) throw err("Elige otra cuenta como destinatario.");
     const m = monto(q.m); if (u.saldo < m) throw err("Saldo insuficiente.");
     u.saldo -= m; d.saldo += m; escribir("U", CU, u); escribir("U", CU, d);
@@ -410,6 +410,19 @@ const API = {
     ["disp", "sal", "pa", "pt", "pc", "bloqueado"].forEach(k => t[k] = ""); t.fallos = 0; t.codigo = nuevoCodigoActivacion(us);
     escribir("U", CU, t);
     return {codigo: t.codigo};
+  },
+  /* el profesor fija una clave nueva de un estudiante (acceso, PIN de tarjeta o aprobación) y desbloquea su cuenta */
+  profClaves(q) {
+    const {u, us} = quien(q); if (!esProf(u)) throw err("Solo para profesores."); verificar(u, "pc", q.pc);
+    const t = us.find(x => x.id === String(q.uid) && x.estado === "activo"); if (!t) throw err("Cuenta no encontrada.");
+    if (t.rol !== "estudiante" && u.rol !== "admin") throw err("Solo el administrador puede cambiar las claves de un profesor.");
+    if (t.id === u.id) throw err("Tus propias claves se cambian en Mi cuenta › Seguridad.");
+    if (!t.sal) throw err("Esta cuenta aún no se activa: entrégale su código de activación.");
+    const k = String(q.k), N = {pa: [4, "Clave de acceso"], pt: [4, "PIN de la tarjeta"], pc: [6, "Clave de aprobación"]}[k];
+    if (!N) throw err("Clave desconocida.");
+    const v = clave(q.nueva, N[0], N[1]);
+    t[k] = hash(v, t.sal + k); t.fallos = 0; t.bloqueado = ""; escribir("U", CU, t);
+    return {};
   },
   profDesbloquear(q) {
     const {u, us} = quien(q); if (!esProf(u)) throw err("Solo para profesores.");

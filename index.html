@@ -497,7 +497,7 @@ async function api(a, d){
   ocupado++; $("#busy").hidden = false;
   try{
     let r;
-    try{ r = await fetch(u, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(Object.assign({a, s:SES}, d || {}))}); }
+    try{ r = await fetch(u, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(Object.assign({}, d || {}, {a, s:SES}))}); }
     catch(e){ throw Object.assign(new Error("Sin conexión con el banco. Revisa que tengas internet."), {red:true}); }
     let j; try{ j = await r.json(); }catch(e){ throw Object.assign(new Error("El banco respondió algo inesperado. Revisa la dirección del servidor."), {red:true}); }
     if(!j.ok){ const e = Object.assign(new Error(j.error || "Error"), j); if(j.sesion){ SES = null; } if(j.desvinculado){ L.uid = L.disp = null; guardarL(); } throw e; }
@@ -694,7 +694,7 @@ function vProf(){
       ${lista.length && c ? `<div class="acts" style="margin:0 0 8px"><button class="btn" data-v="pCodigos">Ver códigos de activación de ${esc(c)}</button></div>` : ""}
       ${lista.length ? lista.map(x=>`<div class="cjr"><span><b style="color:var(--text)">${esc(x.nombre)}${x.rol!=="estudiante" ? ` <small style="display:inline">(${x.rol==="admin" ? "administrador" : "profesor"})</small>` : ""}</b>
         <small>${esc(x.curso)} · ${x.bloqueado ? "<b class='cjneg'>bloqueada</b>" : x.activada ? "activada" : "código: <b style='font-family:var(--pix);letter-spacing:.08em;color:var(--text)'>" + esc(x.codigo) + "</b>"}${x.tarjeta ? " · tarjeta" : ""}</small></span><b>${clp(x.saldo)}</b></div>
-        <div class="cjpay cjsm" style="margin:2px 0 12px"><button class="btn" data-v="pAbonar1" data-id="${esc(x.id)}">Abonar</button><button class="btn" data-v="pDescontar" data-id="${esc(x.id)}">Descontar</button><button class="btn" data-v="pTarjeta" data-id="${esc(x.id)}">Tarjeta</button>${x.bloqueado ? `<button class="btn" data-v="pDesbloq" data-id="${esc(x.id)}">Desbloquear</button>` : ""}${x.rol!=="admin" ? `<button class="btn" data-v="pRestab" data-id="${esc(x.id)}">Nuevo código</button><button class="btn danger" data-v="pQuitar" data-id="${esc(x.id)}">Quitar</button>` : ""}</div>`).join("") : `<div class="empty">No hay cuentas.</div>`}</div>
+        <div class="cjpay cjsm" style="margin:2px 0 12px"><button class="btn" data-v="pAbonar1" data-id="${esc(x.id)}">Abonar</button><button class="btn" data-v="pDescontar" data-id="${esc(x.id)}">Descontar</button><button class="btn" data-v="pTarjeta" data-id="${esc(x.id)}">Tarjeta</button>${x.activada && (x.rol==="estudiante" || P.soyAdmin) && x.rol!=="admin" ? `<button class="btn" data-v="pClaves" data-id="${esc(x.id)}">Claves</button>` : ""}${x.bloqueado ? `<button class="btn" data-v="pDesbloq" data-id="${esc(x.id)}">Desbloquear</button>` : ""}${x.rol!=="admin" ? `<button class="btn" data-v="pRestab" data-id="${esc(x.id)}">Nuevo código</button><button class="btn danger" data-v="pQuitar" data-id="${esc(x.id)}">Quitar</button>` : ""}</div>`).join("") : `<div class="empty">No hay cuentas.</div>`}</div>
     <div class="card"><h2>Últimos movimientos del banco</h2>${P.movs.length ? P.movs.slice(0, 60).map(m=>`<div class="cjr"><span><b style="color:var(--text)">${esc(m.tipo)}</b><small>${esc(m.de || "Banco")} → ${esc(m.a || "Efectivo")}${m.detalle ? " · " + esc(m.detalle) : ""} · ${fechaHora(m.t)}</small></span><b>${clp(m.m)}</b></div>`).join("") : `<div class="empty">Aún no hay movimientos.</div>`}</div>`;
 }
 const pUser = id=>ST.prof && ST.prof.lista.find(x=>x.id===id);
@@ -1268,7 +1268,7 @@ async function clicV(b){
         ST.yo.perfil.saldo = j.saldo; ST.comp = {tit:"Pago realizado", rows:[["Pagado a", j.vendedor], ["Monto", clp(j.m)], ...(j.detalle ? [["Detalle", j.detalle]] : []), ["Saldo actual", clp(j.saldo)], ["Fecha", fechaHora(Date.now())]]}; ST.pago = null; ST.v = "comp"; render(); }); return; }
     case "transfOk": { const d = ST.dir && ST.dir.find(x=>x.id===ST.dest), m = cjInt(ST.m);
       if(!d){ toast("Elige a quién transferir"); return; } if(m <= 0){ toast("Escribe el monto"); return; } if(m > ST.yo.perfil.saldo){ toast("Saldo insuficiente"); return; }
-      aprobar(`Transferir ${clp(m)} a ${esc(d.nombre)}`, async pc=>{ const g = ST.g.trim(); const j = await api("transferir", {a:d.id, m, g, pc}); closeSheet();
+      aprobar(`Transferir ${clp(m)} a ${esc(d.nombre)}`, async pc=>{ const g = ST.g.trim(); const j = await api("transferir", {dest:d.id, m, g, pc}); closeSheet();
         ST.yo.perfil.saldo = j.saldo; ST.comp = {tit:"Transferencia realizada", rows:[["Destinatario", j.a], ["Monto", clp(m)], ...(g ? [["Mensaje", g]] : []), ["Saldo actual", clp(j.saldo)], ["Fecha", fechaHora(Date.now())]]}; ST.v = "comp"; ST.m = ST.g = ""; ST.dest = null; render(); }); return; }
     case "giroOk": { const m = cjInt(ST.m); if(m <= 0){ toast("Escribe el monto"); return; }
       aprobar(`Generar un código de giro por ${clp(m)}`, async pc=>{ const j = await api("giroCrear", {m, pc}); closeSheet();
@@ -1333,6 +1333,15 @@ async function clicV(b){
       b2.querySelector("#aeO").onclick = async ()=>{ try{ await api("actBorrar", {id:x.id}); closeSheet(); toast("Actividad borrada"); cargarActs(()=>{ if(ST.tab==="prof") render(); }); }catch(e){ closeSheet(); fallo(e); } };
       return; }
     case "actRes": actResultados(); return;
+    case "pClaves": { const u1 = pUser(id);
+      const b2 = sheet(`<h2>Claves de ${esc(u1.nombre)}</h2><p class="muted">Elige qué clave quieres cambiar. Escribirás la nueva dos veces y la aprobarás con tu clave de 6 dígitos. La cuenta también queda desbloqueada.</p>
+        <div class="acts" style="grid-auto-flow:row"><button class="btn" data-k="pa">Clave de acceso (4 dígitos)</button><button class="btn" data-k="pt">PIN de la tarjeta (4 dígitos)</button><button class="btn" data-k="pc">Clave de aprobación (6 dígitos)</button><button class="btn" data-k="">Cancelar</button></div>`);
+      b2.querySelector(".acts").onclick = e=>{ const k = e.target.closest("[data-k]"); if(!k) return; const kk = k.dataset.k; if(!kk){ closeSheet(); return; }
+        const N = {pa:[4, "clave de acceso"], pt:[4, "PIN de la tarjeta"], pc:[6, "clave de aprobación"]}[kk];
+        cjNueva(`Nueva ${N[1]} de ${esc(u1.nombre)}`, N[0], `${N[0]} dígitos. Entrégasela a ${esc(u1.nombre)} y pídele que la cambie en Mi cuenta › Seguridad.`, nueva=>{
+          aprobar(`Cambiar la ${N[1]} de ${esc(u1.nombre)}`, async pc=>{ await api("profClaves", {uid:id, k:kk, nueva, pc}); closeSheet(); toast(`${N[1][0].toUpperCase() + N[1].slice(1)} de ${u1.nombre} cambiada`); cargarProf(); }); });
+      };
+      return; }
     case "pDesbloq": try{ await api("profDesbloquear", {uid:id}); toast("Cuenta desbloqueada"); cargarProf(); }catch(e){ fallo(e); } return;
     case "pRestab": case "pQuitar": { const u1 = pUser(id), q = v==="pQuitar";
       const b2 = sheet(`<h2>${q ? "¿Quitar" : "¿Nuevo código para"} ${esc(u1.nombre)}?</h2><p class="muted">${q ? "La cuenta deja de estar disponible. Sus movimientos quedan en la planilla." : "Se borran sus claves, se desvincula su teléfono y se desbloquea la cuenta. Con el código nuevo activa la app otra vez (por ejemplo, si cambió de teléfono u olvidó sus claves). Su saldo se mantiene."}</p>
