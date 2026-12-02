@@ -151,7 +151,7 @@ function frenoActivacion(fallo) {
 /* ---------- acciones ---------- */
 const ESCRIBE = ["crearAdmin", "activarClaves", "login", "transferir", "cobroCrear", "cobroPagar", "cobroAnular", "giroCrear", "giroAnular",
   "tarjetaVincular", "cambiarClave", "cajaSaldo", "cajaVenta", "cajaGiro", "cajaGiroCodigoOk", "profCrear", "profAbonar", "profRestablecer",
-  "profDesbloquear", "profTarjeta", "profDesactivar", "adminProfesor", "profDescontar", "cajaPin", "actGuardar", "actBorrar", "actResultado", "profAtender"];
+  "profDesbloquear", "profTarjeta", "profDesactivar", "adminProfesor", "profDescontar", "cajaPin", "actGuardar", "actBorrar", "actResultado"];
 
 const API = {
   estado() { return {hayAdmin: usuarios().some(u => u.rol === "admin")}; },
@@ -398,18 +398,6 @@ const API = {
     if (t.rol === "admin") throw err("El administrador no se puede desactivar.");
     t.estado = "inactivo"; t.disp = ""; escribir("U", CU, t);
     return {};
-  },
-  /* el profesor atiende a un estudiante en su propio teléfono: el estudiante escribe su clave de acceso
-     (o crea sus claves si aún no activó su cuenta; su código de activación sigue sirviendo para su propio teléfono) */
-  profAtender(q) {
-    const {u, us} = quien(q); if (!esProf(u)) throw err("Solo para profesores.");
-    const t = us.find(x => x.id === String(q.uid) && x.estado === "activo");
-    if (!t || t.rol !== "estudiante") throw err("Elige una cuenta de estudiante.");
-    if (!t.pa) {
-      if (!q.pt) return {necesitaClaves: true, nombre: t.nombre};
-      const codigo = t.codigo, disp = t.disp; ponerClaves(t, q); t.codigo = codigo; t.disp = disp; escribir("U", CU, t);
-    } else verificar(t, "pa", q.pa);
-    return {sesion: sesionNueva(t.id), perfil: perfil(t)};
   },
   profDescontar(q) {
     const {u, us} = quien(q); if (!esProf(u)) throw err("Solo un profesor puede descontar dinero."); verificar(u, "pc", q.pc);
