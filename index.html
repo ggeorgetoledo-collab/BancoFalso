@@ -421,7 +421,7 @@ const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform==
 /* ============================== BancoEstafo en línea ============================== */
 /* La app es solo la ventanilla: el dinero, las claves y las reglas viven en el servidor (Apps Script + planilla en Google Drive).
    En este teléfono solo se guarda la dirección del servidor, qué cuenta está vinculada (con una llave del dispositivo) y preferencias. */
-const API_URL = "";   // dirección de la aplicación web de Apps Script (termina en /exec); si está vacía se pide en la app
+const API_URL = "https://script.google.com/macros/s/AKfycbylxmRDCGGn8Op63okZqUh5luLAb3GuO2yxDuXgQ0ybynftKGQxww3MZLy3xdthrS5Q/exec";   // dirección de la aplicación web de Apps Script (termina en /exec); si está vacía se pide en la app
 const clp = n=>(n < 0 ? "−" : "") + "$" + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const cjInt = s=>{ const v = parseInt(String(s==null?"":s).replace(/[^\d]/g, ""), 10); return isFinite(v) ? v : 0; };
 const cjFijo = s=>!!s && !(s.split(":").length===4 && s.indexOf("08")===0);
