@@ -352,7 +352,7 @@ textarea{min-height:70px;resize:vertical}
 @keyframes cjpp{from{transform:translateY(-40%);opacity:0}to{transform:none;opacity:1}}
 .vch{max-width:300px;margin:14px auto;background:#fffdf7;color:#15171b;border:1.5px solid #b9b2a3;padding:14px 14px 18px;font-family:"Courier New",ui-monospace,monospace;font-size:13px;line-height:1.45;position:relative;overflow:hidden;box-shadow:0 3px 8px rgba(0,0,0,.18)}
 .vch::after{content:"SIMULACIÓN";position:absolute;inset:0;display:grid;place-items:center;transform:rotate(-24deg);font-family:var(--pix);font-size:30px;color:#c0392b;opacity:.13;pointer-events:none}
-.vch-c{text-align:center}.vch-l{border-top:1.5px dashed #8c8576;margin:8px 0}.vch-r{display:flex;justify-content:space-between;gap:8px}.vch-r span:last-child{text-align:right;font-weight:700}
+.vch-c{text-align:center}.vch-tot{font-size:15px;font-weight:700}.pos-izq{align-self:stretch;text-align:left}.pos-der{align-self:stretch;text-align:right}.vch-l{border-top:1.5px dashed #8c8576;margin:8px 0}.vch-r{display:flex;justify-content:space-between;gap:8px}.vch-r span:last-child{text-align:right;font-weight:700}
 @media (prefers-reduced-motion: reduce){ *{transition:none!important;animation:none!important} }
 
 /* BancoEstafo: carcasa verde azulada para distinguirla de MatematicApp */
@@ -660,26 +660,32 @@ function posScr(){
   switch(T.st){
     case "menu": return `<div class="pos-t">MENÚ PRINCIPAL</div><div class="pos-menu"><span>1</span> VENTA<br><span>2</span> GIRO<br><span>3</span> CONSULTA DE SALDO<br><span>4</span> ACTIVIDAD<br><span>*</span> PRÁCTICA: ${L.prac ? "SÍ" : "NO"}</div><div class="pos-nfc">Cobra: ${esc(ST.yo ? ST.yo.perfil.nombre : "")} · verde OK · amarillo borrar · rojo anular</div>`;
     case "giromodo": return `<div class="pos-t">GIRO</div><div class="pos-menu"><span>1</span> CON TARJETA<br><span>2</span> CON CÓDIGO</div><div class="pos-s">✕ PARA VOLVER</div>`;
-    case "monto": return `<div class="pos-t">${tit}</div><div class="pos-s">INGRESE MONTO</div><div class="pos-big">${m}</div><div class="pos-s">OK PARA CONTINUAR</div>`;
+    case "monto": return `<div class="pos-t">${tit}</div><div class="pos-s pos-izq">${T.op==="venta" ? "MONTO VENTA" : "MONTO GIRO"}:</div><div class="pos-big pos-der">${m}</div><div class="pos-s">CONFIRME CON TECLA VERDE</div>`;
+    case "tipo": return `<div class="pos-t">${tit}</div><div class="pos-s pos-der">${m}</div><div class="pos-s pos-izq">SELECCIONE TIPO DE TARJETA:</div><div class="pos-menu"><span>1</span> DÉBITO<br><span>2</span> CRÉDITO</div>`;
     case "cod": return `<div class="pos-t">${tit}</div><div class="pos-s">INGRESE CÓDIGO DE GIRO</div><div class="pos-big pos-code">${(T.cod + "______").slice(0, 6)}</div><div class="pos-s">OK PARA CONTINUAR</div>`;
     case "codok": return `<div class="pos-t">${tit}</div><div class="pos-s">${esc(T.nombre.toUpperCase())}</div><div class="pos-big">${m}</div><div class="pos-s">OK PARA CONFIRMAR</div>`;
-    case "tarjeta": return `<div class="pos-t">${tit}</div>${T.op==="saldo" ? "" : `<div class="pos-big">${m}</div>`}<svg class="pos-cl" viewBox="0 0 40 24" aria-hidden="true"><path d="M8 6a8 8 0 0 1 0 12M14 3a13 13 0 0 1 0 18M20 0.5a17 17 0 0 1 0 23"/></svg><div class="pos-s">ACERQUE SU TARJETA</div><div class="pos-nfc" id="posN">${esc(T.nfc)}</div><div class="pos-chips"><button data-a="posBuscar">BUSCAR TITULAR POR NOMBRE</button></div>`;
+    case "tarjeta": return `<div class="pos-t">${tit}${T.op==="saldo" ? "" : " DÉBITO"}</div>${T.op==="saldo" ? "" : `<div class="pos-big pos-der">${m}</div>`}<svg class="pos-cl" viewBox="0 0 40 24" aria-hidden="true"><path d="M8 6a8 8 0 0 1 0 12M14 3a13 13 0 0 1 0 18M20 0.5a17 17 0 0 1 0 23"/></svg><div class="pos-s">ACERQUE, INSERTE O<br>DESLICE SU TARJETA</div><div class="pos-nfc" id="posN">${esc(T.nfc)}</div><div class="pos-chips"><button data-a="posBuscar">BUSCAR TITULAR POR NOMBRE</button></div>`;
     case "elige": return `<div class="pos-t">${tit}</div><div class="pos-mid">TARJETA DETECTADA</div><div class="pos-nfc">Esta tarjeta cambia su número en cada toque</div><div class="pos-chips"><button data-a="posBuscar">BUSCAR TITULAR</button></div>`;
-    case "pin": return `<div class="pos-t">${tit}</div><div class="pos-s">${esc(T.nombre.toUpperCase())}${T.op==="saldo" ? "" : " · " + m}</div><div class="pos-s">INGRESE PIN</div><div class="pos-big pos-code">${"●".repeat(T.pin.length) + "○".repeat(4 - T.pin.length)}</div><div class="pos-s">OK PARA CONFIRMAR</div>`;
-    case "proc": return `<div class="pos-t">${tit}</div><div class="pos-mid">PROCESANDO</div><div class="pos-s pos-blink">COMUNICANDO CON BANCOESTAFO…</div>`;
+    case "pin": return `<div class="pos-t">${tit}${T.op==="saldo" ? "" : " DÉBITO"}</div>${T.op==="saldo" ? "" : `<div class="pos-s pos-der">MONTO: ${m}</div>`}<div class="pos-s pos-izq">INGRESE SU CLAVE:</div><div class="pos-big pos-code">${"*".repeat(T.pin.length) || "&nbsp;"}</div><div class="pos-s">Y PRESIONE TECLA VERDE</div><div class="pos-nfc">${esc(T.nombre)}</div>`;
+    case "proc": return `<div class="pos-t">${tit}</div><div class="pos-mid">PROCESANDO</div><div class="pos-s pos-blink" id="posEt">${T.etapa || "CONECTANDO…"}</div><div class="pos-s">NO RETIRE LA TARJETA</div>`;
     case "prac": return `<div class="pos-t">${tit} · MODO PRÁCTICA</div><div class="pos-s">SALDO ${clp(T.antes)} · ${T.op==="venta" ? "PAGA" : "GIRA"} ${m}</div><div class="pos-mid">¿CUÁNTO LE QUEDARÁ?</div><div class="pos-big">${T.ans ? clp(cjInt(T.ans)) : "$ _"}</div><div class="pos-s ${T.pm.indexOf("CORRECTO")===0 ? "pos-ok" : "pos-no"}">${esc(T.pm) || "ESCRIBA Y PRESIONE OK"}</div>`;
-    case "msg": { const g = T.msg; return `<div class="pos-t">${esc(g[0])}</div><div class="pos-mid ${g[2]||""}">${esc(g[1])}</div>${g[3] ? `<div class="pos-s">${esc(g[3])}</div>` : ""}<div class="pos-s">OK PARA CONTINUAR</div>`; }
+    case "msg": { const g = T.msg; return `<div class="pos-t">${esc(g[0])}</div><div class="pos-mid ${g[2]||""}">${esc(g[1])}</div>${g[3] ? `<div class="pos-s">${esc(g[3])}</div>` : ""}<div class="pos-s">PRESIONE TECLA VERDE</div>`; }
     case "res": { const r = T.res;
-      if(r.tipo==="saldo") return `<div class="pos-t">${tit}</div><div class="pos-s">${esc(T.nombre.toUpperCase())}</div><div class="pos-s">SALDO DISPONIBLE</div><div class="pos-big">${clp(r.s)}</div><div class="pos-s">OK PARA TERMINAR</div>`;
-      if(!r.ok) return `<div class="pos-t">${tit}</div><div class="pos-mid pos-no">RECHAZADA</div><div class="pos-s">SALDO INSUFICIENTE</div><div class="pos-s">OK PARA TERMINAR</div>`;
-      return `<div class="pos-t">${tit}</div><div class="pos-mid pos-ok">${r.tipo==="venta" ? "APROBADA" : "ENTREGUE EFECTIVO"}</div><div class="pos-big">${clp(r.m)}</div><div class="pos-s">${r.tipo==="venta" ? "CÓD. AUT. " + r.aut : "GIRO APROBADO · AUT. " + r.aut}</div>`; }
+      if(r.tipo==="saldo") return `<div class="pos-t">${tit}</div><div class="pos-s pos-izq">${esc(T.nombre.toUpperCase())}</div><div class="pos-s pos-izq">SALDO DISPONIBLE:</div><div class="pos-big pos-der">${clp(r.s)}</div><div class="pos-s">PRESIONE TECLA VERDE</div>`;
+      if(!r.ok) return `<div class="pos-t">${tit}</div><div class="pos-mid pos-no">TRANSACCIÓN<br>RECHAZADA</div><div class="pos-s">FONDOS INSUFICIENTES</div><div class="pos-s">PRESIONE TECLA VERDE</div>`;
+      return `<div class="pos-t">${tit}</div><div class="pos-mid pos-ok">TRANSACCIÓN<br>APROBADA</div><div class="pos-big pos-der">${clp(r.m)}</div><div class="pos-s pos-izq">N° OPERACIÓN: ${r.nop}<br>CÓD. AUTORIZACIÓN: ${r.aut}</div>${r.tipo==="venta" ? "" : `<div class="pos-s pos-ok">ENTREGUE EL EFECTIVO</div>`}<div class="pos-s">IMPRIMIENDO COMPROBANTE…</div>`; }
   }
   return "";
 }
 function posVch(){ const v = T.vch; if(!v) return "";
-  return `<div class="vch"><div class="vch-c"><b>BANCOESTAFO</b><br>SIMULADOR ESCOLAR<br>${v.tit}</div><div class="vch-l"></div><div>${v.fecha}</div>
-    ${[["COMERCIO", v.com], ["CLIENTE", v.nom], [v.medio[0], v.medio[1]], ["MONTO", clp(v.m)]].map(([a, b])=>`<div class="vch-r"><span>${a}</span><span>${esc(b)}</span></div>`).join("")}
-    <div class="vch-c" style="margin:6px 0"><b>${v.ok ? "APROBADA · AUT. " + v.aut : "RECHAZADA: SALDO INSUFICIENTE"}</b></div><div class="vch-l"></div><div class="vch-c">DINERO FICTICIO · SIN VALIDEZ</div></div>`;
+  const R = (a, b)=>`<div class="vch-r"><span>${a}</span><span>${esc(b)}</span></div>`;
+  return `<div class="vch"><div class="vch-c"><b>${esc(String(v.com).toUpperCase())}</b><br>COMERCIO BANCOESTAFO</div><div class="vch-l"></div>
+    <div class="vch-c"><b>${v.tit}</b></div>
+    ${R("FECHA", v.fecha)}${R("TERMINAL", v.term || "00000001")}${v.nop ? R("N° OPERACIÓN", v.nop) : ""}
+    ${R(v.medio[0], v.medio[1])}${v.cli ? R("CLIENTE", v.nom) : ""}<div class="vch-l"></div>
+    <div class="vch-r vch-tot"><span>TOTAL</span><span>${clp(v.m)}</span></div><div class="vch-l"></div>
+    <div class="vch-c">${v.ok ? `CÓD. AUTORIZACIÓN: ${v.aut}<br><b>TRANSACCIÓN APROBADA</b>` : "<b>TRANSACCIÓN RECHAZADA</b><br>FONDOS INSUFICIENTES"}</div><div class="vch-l"></div>
+    <div class="vch-c">COPIA CLIENTE</div><div class="vch-c" style="margin-top:6px"><b>SIMULACIÓN · DINERO FICTICIO</b><br>SIN VALIDEZ</div></div>`;
 }
 function posRender(){
   const keys = ["1","2","3","4","5","6","7","8","9","*","0","#"], F = $("#posFS");
@@ -687,20 +693,24 @@ function posRender(){
   F.innerHTML = `<div class="posfs-top"><span>BANCOESTAFO · DINERO FICTICIO</span><button data-a="posSalir">Salir</button></div>
     <div class="pos"><div class="pos-slot"></div>
     ${T.vch && !T.vchX ? `<div class="pos-paper">${posVch()}<button data-a="posVchX">Retirar comprobante</button></div>` : ""}
-    <div class="pos-scr"><div class="pos-bar"><span>${hhmm(Date.now())}</span><span>BANCOESTAFO</span><span>▮▮▮</span></div><div class="pos-body">${posScr()}</div></div>
+    <div class="pos-scr"><div class="pos-bar"><span>${dmy(Date.now()).slice(0, 5)} ${hhmm(Date.now())}</span><span>BANCOESTAFO</span><span>▂▄▆ ▮▮▮▯</span></div><div class="pos-body">${posScr()}</div></div>
     <div class="pos-keys">${keys.map(k=>`<button data-t="${k}">${k}</button>`).join("")}</div>
     <div class="pos-fn"><button class="r" data-t="x" aria-label="Anular">✕</button><button class="y" data-t="b" aria-label="Borrar">←</button><button class="g" data-t="ok" aria-label="OK">○</button></div></div>`;
   F.hidden = !(SES && ST.tab==="pos");
 }
 const posVisible = ()=>SES && ST.tab==="pos";
+let etapaT = null;
+function etapas(){ clearInterval(etapaT); const L2 = ["CONECTANDO…", "ENVIANDO DATOS…", "ESPERANDO RESPUESTA…"]; let i = 0; T.etapa = L2[0];
+  etapaT = setInterval(()=>{ if(T.st!=="proc" && T.st!=="actproc"){ clearInterval(etapaT); return; } i = Math.min(i + 1, L2.length - 1); T.etapa = L2[i]; const e = $("#posEt"); if(e) e.textContent = T.etapa; }, 700); }
+function nOperacion(){ L.nop = (L.nop || 0) + 1; guardarL(); return String(L.nop).padStart(6, "0"); }
 function posMsg(arr, next){ T.msg = arr; T.next = next || "menu"; T.st = "msg"; if(posVisible()) posRender(); }
-function posEsperar(){ T.st = "tarjeta"; T.nfc = "Activando el lector…"; posRender(); CJN.start(posTag, m=>{ T.nfc = m; const e = $("#posN"); if(e) e.textContent = m; }); }
+function posEsperar(){ T.tag4 = ""; T.st = "tarjeta"; T.nfc = "Activando el lector…"; posRender(); CJN.start(posTag, m=>{ T.nfc = m; const e = $("#posN"); if(e) e.textContent = m; }); }
 async function posTag(d){
   if(T.st!=="tarjeta") return; const id = String(d.id || "");
   if(!(d.fijo && id)){ T.st = "elige"; posRender(); return; }
   T.st = "proc"; posRender();
   try{ const j = await api("cajaIdentificar", {tag:id}); if(!j.uid){ posMsg(["TARJETA", "NO REGISTRADA", "pos-no", "VINCÚLELA EN MI CUENTA"], "menu"); return; }
-    T.uid = j.uid; T.nombre = j.nombre; T.pin = ""; T.st = "pin"; posRender();
+    T.uid = j.uid; T.nombre = j.nombre; T.tag4 = id.replace(/:/g, "").slice(-4).toUpperCase(); T.pin = ""; T.st = "pin"; posRender();
   }catch(e){ posError(e, "menu"); }
 }
 function posError(e, next){
@@ -721,7 +731,7 @@ function posBuscar(){
   if(!ST.dir) cargarDir(()=>{ if(b.querySelector("#pbL")) L2.innerHTML = pintar(b.querySelector("#pbF").value); });
 }
 async function posPin(){
-  T.st = "proc"; posRender(); const pin = T.pin; T.pin = "";
+  T.st = "proc"; etapas(); posRender(); const pin = T.pin; T.pin = "";
   try{
     if(T.op==="saldo"){ const j = await api("cajaSaldo", {uid:T.uid, pin}); T.res = {tipo:"saldo", s:j.saldo}; T.vch = null; T.st = "res"; posRender(); return; }
     if(L.prac){ const j = await api("cajaSaldo", {uid:T.uid, pin}); T.antes = j.saldo; T.pinOk = pin;
@@ -730,14 +740,15 @@ async function posPin(){
   }catch(e){ posError(e, "menu"); }
 }
 async function posEjecutar(pin){
-  T.st = "proc"; posRender();
+  T.st = "proc"; etapas(); posRender();
   const j = await api(T.op==="venta" ? "cajaVenta" : "cajaGiro", {uid:T.uid, pin, m:T.monto});
-  posFin(j, ["TARJETA", "CHIP"]);
+  posFin(j, ["TARJETA DÉBITO", T.tag4 ? "**** " + T.tag4 : "**** ****"]);
 }
 function posFin(j, medio){
   const ok = !!j.aprobada;
-  T.res = {tipo:T.op==="venta" ? "venta" : "giro", ok, aut:j.aut, m:T.monto};
-  T.vchX = false; T.vch = {tit:OPT[T.op], fecha:fechaHora(Date.now()), com:ST.yo.perfil.nombre, nom:j.nombre || T.nombre, medio, m:T.monto, ok, aut:j.aut};
+  const nop = ok ? nOperacion() : "";
+  T.res = {tipo:T.op==="venta" ? "venta" : "giro", ok, aut:j.aut, m:T.monto, nop};
+  T.vchX = false; T.vch = {tit:T.op==="venta" ? "VENTA DÉBITO" : OPT[T.op], fecha:fechaHora(Date.now()), com:ST.yo.perfil.nombre, nom:j.nombre || T.nombre, cli:true, medio, m:T.monto, ok, aut:j.aut, nop, term:"BE" + String(ST.yo.perfil.id || "").slice(-6).toUpperCase()};
   T.st = "res"; if(posVisible()) posRender();
   if(ok) refrescarYo();
 }
@@ -767,7 +778,11 @@ function posKey(k){
       if(k==="1"){ T.op = "giro"; T.monto = 0; T.st = "monto"; } else if(k==="2"){ T.op = "girocod"; T.cod = ""; T.st = "cod"; } else if(k==="x") T.st = "menu"; else return; break;
     case "monto":
       if(dig) T.monto = Math.min(cjInt(String(T.monto || "") + k), 9999999); else if(k==="b") T.monto = Math.floor(T.monto/10); else if(k==="x") T.st = "menu";
-      else if(k==="ok"){ if(T.monto <= 0) return; posEsperar(); return; } else return; break;
+      else if(k==="ok"){ if(T.monto <= 0) return; T.st = "tipo"; } else return; break;
+    case "tipo":
+      if(k==="1"){ posEsperar(); return; }
+      if(k==="2"){ posMsg([OPT[T.op], "TARJETA SOLO DÉBITO", "pos-no", "SELECCIONE DÉBITO"], "tipo"); return; }
+      if(k==="x") T.st = "menu"; else return; break;
     case "cod":
       if(dig && T.cod.length < 6) T.cod += k; else if(k==="b") T.cod = T.cod.slice(0, -1); else if(k==="x") T.st = "menu"; else if(k==="ok" && T.cod.length===6){ posCodigo(); return; } else return; break;
     case "codok":
@@ -804,15 +819,15 @@ function actScr(){
       if(!L) return `<div class="pos-t">ACTIVIDADES</div><div class="pos-mid">CARGANDO…</div>`;
       return `<div class="pos-t">ACTIVIDADES</div>${L.length ? `<div class="pos-menu">${L.slice(0, 9).map((a, i)=>`<span>${i + 1}</span> ${esc(a.nombre.toUpperCase())} (${a.ej.length})`).join("<br>")}</div>` : `<div class="pos-mid">SIN ACTIVIDADES</div><div class="pos-s">UN PROFESOR LAS CREA EN LA PESTAÑA PROFESOR</div>`}<div class="pos-s">✕ PARA VOLVER</div>`; }
     case "actquien": return `${cab}<div class="pos-mid">¿QUIÉN PARTICIPA?</div><div class="pos-s">ACERQUE SU TARJETA</div><div class="pos-nfc" id="posN">${esc(T.nfc)}</div><div class="pos-chips"><button data-a="actBuscar">BUSCAR POR NOMBRE</button></div>`;
-    case "actmonto": return `${cab}${info}<div class="pos-s">INGRESE EL MONTO A COBRAR</div><div class="pos-big">${clp(T.monto)}</div>${nota(T.pm, "OK PARA CONTINUAR")}`;
-    case "acttarjeta": return `${cab}${info}${ACL}<div class="pos-s">ACERQUE SU TARJETA</div><div class="pos-nfc" id="posN">${esc(T.nfc)}</div><div class="pos-chips"><button data-a="actSim">${esc(P.nombre)}</button></div>`;
-    case "actproc": return `${cab}<div class="pos-mid">PROCESANDO</div><div class="pos-s pos-blink">COMUNICANDO CON BANCOESTAFO…</div>`;
-    case "actpin": return `${cab}${info}<div class="pos-s">INGRESE PIN</div><div class="pos-big pos-code">${"●".repeat(T.pin.length) + "○".repeat(4 - T.pin.length)}</div>${nota(T.pm, "OK PARA CONFIRMAR")}`;
+    case "actmonto": return `${cab}${info}<div class="pos-s pos-izq">MONTO VENTA:</div><div class="pos-big pos-der">${clp(T.monto)}</div>${nota(T.pm, "OK PARA CONTINUAR")}`;
+    case "acttarjeta": return `${cab}${info}${ACL}<div class="pos-s">ACERQUE, INSERTE O<br>DESLICE SU TARJETA</div><div class="pos-nfc" id="posN">${esc(T.nfc)}</div><div class="pos-chips"><button data-a="actSim">${esc(P.nombre)}</button></div>`;
+    case "actproc": return `${cab}<div class="pos-mid">PROCESANDO</div><div class="pos-s pos-blink" id="posEt">${T.etapa || "CONECTANDO…"}</div>`;
+    case "actpin": return `${cab}${info}<div class="pos-s pos-izq">INGRESE SU CLAVE:</div><div class="pos-big pos-code">${"*".repeat(T.pin.length) || "&nbsp;"}</div>${nota(T.pm, "Y PRESIONE TECLA VERDE")}`;
     case "actprac": return e.s >= e.p
       ? `${cab}${info}<div class="pos-mid">¿CUÁNTO LE QUEDARÁ?</div><div class="pos-big">${T.ans ? clp(cjInt(T.ans)) : "$ _"}</div>${nota(T.pm, "ESCRIBA Y PRESIONE OK", T.pm.indexOf("CORRECTO")===0)}`
       : `${cab}${info}<div class="pos-mid">¿LE ALCANZA EL SALDO?</div><div class="pos-menu"><span>1</span> SÍ<br><span>2</span> NO</div>${nota(T.pm, "ELIJA 1 O 2", T.pm.indexOf("CORRECTO")===0)}`;
     case "actres": { const ok = e.s >= e.p;
-      return `${cab}<div class="pos-mid ${ok ? "pos-ok" : "pos-no"}">${ok ? "APROBADA" : "RECHAZADA"}</div><div class="pos-big">${clp(e.p)}</div><div class="pos-s">${ok ? "LE QUEDAN " + clp(e.s - e.p) : "SALDO INSUFICIENTE"}</div><div class="pos-s">OK: ${T.ai + 1 < n ? "SIGUIENTE COMPRA" : "VER RESULTADO"}</div>`; }
+      return `${cab}<div class="pos-mid ${ok ? "pos-ok" : "pos-no"}">${ok ? "TRANSACCIÓN<br>APROBADA" : "TRANSACCIÓN<br>RECHAZADA"}</div><div class="pos-big pos-der">${clp(e.p)}</div><div class="pos-s">${ok ? "LE QUEDAN " + clp(e.s - e.p) : "FONDOS INSUFICIENTES"}</div><div class="pos-s">OK: ${T.ai + 1 < n ? "SIGUIENTE COMPRA" : "VER RESULTADO"}</div>`; }
     case "actfin": return `${cab}<div class="pos-mid pos-ok">ACTIVIDAD TERMINADA</div><div class="pos-s">${esc(P ? P.nombre.toUpperCase() : "")}</div><div class="pos-big">${T.acu.ok1}/${n}</div><div class="pos-s">SIN ERRORES · ${T.acu.err} ERROR${T.acu.err===1 ? "" : "ES"} EN TOTAL</div><div class="pos-s">OK PARA TERMINAR</div>`;
   }
   return "";
@@ -852,7 +867,7 @@ function actTarjeta(p){
 }
 function actFallo(){ T.cur++; T.acu.err++; T.int++; }
 async function actPin(){
-  const pin = T.pin; T.pin = ""; T.st = "actproc"; posRender();
+  const pin = T.pin; T.pin = ""; T.st = "actproc"; etapas(); posRender();
   try{ await api("cajaPin", {uid:T.part.id, pin}); T.ans = ""; T.pm = ""; T.int = 0; T.st = "actprac"; posRender(); }
   catch(e){
     if(e.sesion){ fallo(e); return; }
@@ -875,7 +890,7 @@ function actBien(){
     if(T.st!=="actprac" || T.ai!==ai) return;
     const ok = e.s >= e.p;
     T.vchX = false;
-    T.vch = {tit:"ACTIVIDAD · " + A.nombre.toUpperCase(), fecha:fechaHora(Date.now()), com:ST.yo.perfil.nombre, nom:T.part.nombre, medio:["SALDO PRÁCTICA", clp(e.s)], m:e.p, ok, aut:String(100000 + Math.floor(Math.random()*900000))};
+    T.vch = {tit:"ACTIVIDAD · " + A.nombre.toUpperCase(), fecha:fechaHora(Date.now()), com:ST.yo.perfil.nombre, nom:T.part.nombre, cli:true, medio:["SALDO PRÁCTICA", clp(e.s)], m:e.p, ok, aut:String(100000 + Math.floor(Math.random()*900000))};
     T.st = "actres"; if(posVisible()) posRender();
   }, 900);
 }
