@@ -147,7 +147,7 @@ function ponerClaves(u, q) {
   if (pa === pt) throw err("La clave de acceso y el PIN de la tarjeta deben ser distintos.");
   u.sal = azar(16, ALFA); u.pa = hash(pa, u.sal + "pa"); u.pt = hash(pt, u.sal + "pt"); u.pc = hash(pc, u.sal + "pc");
   const disp = azar(32, ALFA); u.disp = hash(disp, "disp");
-  u.codigo = ""; u.fallos = 0; u.bloqueado = "";
+  u.fallos = 0; u.bloqueado = "";
   return disp;
 }
 function frenoActivacion(fallo) {
@@ -190,7 +190,7 @@ function credVista(k) {
 /* ---------- acciones ---------- */
 const ESCRIBE = ["crearAdmin", "activarClaves", "login", "transferir", "cobroCrear", "cobroPagar", "cobroAnular", "giroCrear", "giroAnular",
   "tarjetaVincular", "cambiarClave", "cajaSaldo", "cajaVenta", "cajaGiro", "cajaGiroCodigoOk", "profCrear", "profAbonar", "profRestablecer",
-  "profDesbloquear", "profTarjeta", "profDesactivar", "adminProfesor", "profDescontar", "cajaPin", "actGuardar", "actBorrar", "actResultado", "profClaves", "profActivar", "cajaVentaCredito", "creditoPagarCuota", "creditoPrepagar", "profCreditoConfig", "profCobrarCuotas"];
+  "profDesbloquear", "profTarjeta", "profDesactivar", "adminProfesor", "profDescontar", "cajaPin", "actGuardar", "actBorrar", "actResultado", "profClaves", "profActivar", "vincular", "profCodigo", "cajaVentaCredito", "creditoPagarCuota", "creditoPrepagar", "profCreditoConfig", "profCobrarCuotas"];
 
 const API = {
   estado() { return {hayAdmin: usuarios().some(u => u.rol === "admin")}; },
@@ -209,19 +209,32 @@ const API = {
     const u = c && usuarios().find(x => x.codigo === c && x.estado === "activo");
     frenoActivacion(!u);
     if (!u) throw err("Código no válido. Revisa que esté bien escrito.");
-    return {nombre: u.nombre, rol: u.rol, curso: u.curso};
+    return {nombre: u.nombre, rol: u.rol, curso: u.curso, activada: !!u.pa};
   },
   activarClaves(q) {
     const c = String(q.codigo || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     const u = c && usuarios().find(x => x.codigo === c && x.estado === "activo");
     frenoActivacion(!u);
     if (!u) throw err("Código no válido.");
+    if (u.pa) throw err("Esta cuenta ya está activada: entra con tu clave de acceso.");
     const disp = ponerClaves(u, q); escribir("U", CU, u);
+    return {uid: u.id, disp, sesion: sesionNueva(u.id), perfil: perfil(u)};
+  },
+  /* vincular otra app o teléfono a una cuenta ya activada: código de activación + clave de acceso (las claves no cambian) */
+  vincular(q) {
+    const c = String(q.codigo || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const u = c && usuarios().find(x => x.codigo === c && x.estado === "activo");
+    frenoActivacion(!u);
+    if (!u) throw err("Código no válido.");
+    if (!u.pa) throw err("Esta cuenta aún no se activa: crea tus claves primero.");
+    verificar(u, "pa", q.pa);
+    const disp = azar(32, ALFA), ds = String(u.disp || "").split(" ").filter(Boolean);
+    ds.push(hash(disp, "disp")); u.disp = ds.slice(-6).join(" "); escribir("U", CU, u);
     return {uid: u.id, disp, sesion: sesionNueva(u.id), perfil: perfil(u)};
   },
   login(q) {
     const u = usuarios().find(x => x.id === String(q.uid || ""));
-    if (!u || u.estado !== "activo" || !u.disp || hash(String(q.disp || ""), "disp") !== u.disp)
+    if (!u || u.estado !== "activo" || !u.disp || String(u.disp).split(" ").indexOf(hash(String(q.disp || ""), "disp")) < 0)
       throw err("Este teléfono ya no está vinculado a la cuenta. Pide un código nuevo a un profesor.", {desvinculado: true});
     verificar(u, "pa", q.pa);
     return {sesion: sesionNueva(u.id), perfil: perfil(u)};
@@ -441,6 +454,14 @@ const API = {
     const codigo = t.codigo, disp = t.disp;
     ponerClaves(t, {pa: q.pa, pt: q.pt, pc: q.pcE}); t.codigo = codigo; t.disp = disp; escribir("U", CU, t);
     return {nombre: t.nombre};
+  },
+  /* código de activación para una cuenta que no lo tiene (por ejemplo, activada con una versión anterior); no cambia claves */
+  profCodigo(q) {
+    const {u, us, prof} = quien(q); if (prof || !esProf(u)) throw err("Solo para profesores.");
+    const t = us.find(x => x.id === String(q.uid) && x.estado === "activo"); if (!t) throw err("Cuenta no encontrada.");
+    if (t.rol !== "estudiante" && u.rol !== "admin") throw err("Solo para estudiantes.");
+    if (!t.codigo) { t.codigo = nuevoCodigoActivacion(us); escribir("U", CU, t); }
+    return {codigo: t.codigo};
   },
   /* el profesor abre la cuenta de un estudiante sin cerrar la suya */
   profAbrir(q) {

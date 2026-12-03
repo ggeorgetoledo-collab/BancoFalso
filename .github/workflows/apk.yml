@@ -1,5 +1,6 @@
-# Compila BancoEstafo como APK para Android cada vez que cambia la app en main,
-# y la publica en la versión "apk" de GitHub (enlace fijo de descarga).
+# Compila las tres apps de BancoEstafo para Android cada vez que cambia la app en main,
+# y las publica en la versión "apk" de GitHub (enlaces fijos de descarga):
+#   BancoEstafo.apk (profesor, completa) · BancoEstafo-Cuenta.apk y BancoEstafo-Caja.apk (estudiantes)
 name: APK Android
 
 on:
@@ -18,6 +19,16 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variante: completo
+            archivo: BancoEstafo.apk
+          - variante: cuenta
+            archivo: BancoEstafo-Cuenta.apk
+          - variante: caja
+            archivo: BancoEstafo-Caja.apk
     steps:
       - uses: actions/checkout@v4
 
@@ -37,6 +48,7 @@ jobs:
       - name: Preparar proyecto Android
         env:
           VERSION_CODE: ${{ github.run_number }}
+          VARIANTE: ${{ matrix.variante }}
         run: bash apk/preparar.sh
 
       - name: Compilar APK firmado
@@ -48,17 +60,17 @@ jobs:
             -Pandroid.injected.signing.store.password=bancoestafo \
             -Pandroid.injected.signing.key.alias=bancoestafo \
             -Pandroid.injected.signing.key.password=bancoestafo
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/BancoEstafo.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/${{ matrix.archivo }}"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: BancoEstafo.apk
-          path: BancoEstafo.apk
+          name: ${{ matrix.archivo }}
+          path: ${{ matrix.archivo }}
 
       - name: Publicar en la versión "apk"
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view apk >/dev/null 2>&1 || gh release create apk --title "BancoEstafo para Android" \
-            --notes "Archivo APK de BancoEstafo. Se actualiza solo cada vez que cambia la app. Descárgalo desde el teléfono Android y ábrelo para instalarlo."
-          gh release upload apk BancoEstafo.apk --clobber
+            --notes "BancoEstafo.apk: app completa del profesor. BancoEstafo-Cuenta.apk y BancoEstafo-Caja.apk: apps de los estudiantes. Se actualizan solas cada vez que cambia la app." || true
+          gh release upload apk "${{ matrix.archivo }}" --clobber

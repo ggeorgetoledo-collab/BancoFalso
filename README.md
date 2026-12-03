@@ -22,7 +22,12 @@ La versión anterior, que guarda todo en un solo teléfono sin internet, quedó 
 
 Si después cambias el script, usa **Implementar › Gestionar implementaciones › Editar › Nueva versión** para que la URL siga siendo la misma.
 
-**App Android (APK):** https://github.com/ggeorgetoledo-collab/BancoFalso/releases/download/apk/BancoEstafo.apk
+**Apps Android (APK):**
+- Profesor (completa: Mi cuenta, Caja y Profesor): https://github.com/ggeorgetoledo-collab/BancoFalso/releases/download/apk/BancoEstafo.apk
+- Estudiantes, Mi cuenta: https://github.com/ggeorgetoledo-collab/BancoFalso/releases/download/apk/BancoEstafo-Cuenta.apk
+- Estudiantes, terminal de pago: https://github.com/ggeorgetoledo-collab/BancoFalso/releases/download/apk/BancoEstafo-Caja.apk
+
+Las tres salen del mismo `index.html` (constante `MODO`, que `apk/preparar.sh` cambia según `VARIANTE`). El estudiante activa su cuenta en una app con su código de activación y vincula la otra con el mismo código y su clave de acceso.
 
 **Versión web** (si GitHub Pages está activado): https://ggeorgetoledo-collab.github.io/BancoFalso/
 
