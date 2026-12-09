@@ -11,16 +11,24 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 /**
- * Lector NFC para la caja de BancoEstafo (simulador de pagos con dinero ficticio).
- * Usa el modo lector de Android: detecta cualquier tarjeta (Bip!, TNE, credenciales, bancarias)
- * y entrega solo el número del chip (UID). No lee datos de la tarjeta ni hace cobros.
+ * Lector NFC de BancoEstafo (dinero ficticio).
+ * Usa el modo lector de Android mientras la app está en primer plano: así Android no
+ * abre su propia pantalla de "etiqueta nueva" al acercar una tarjeta. Las tarjetas solo
+ * se informan a la app cuando está esperando una (iniciar); el resto del tiempo se ignoran.
+ * Entrega solo el número del chip (UID). No lee datos de la tarjeta ni hace cobros.
  */
 @CapacitorPlugin(name = "NfcLector")
 public class NfcLector extends Plugin implements NfcAdapter.ReaderCallback {
-    private boolean activo = false;
+    private volatile boolean escuchando = false;
 
     private NfcAdapter adaptador() {
         return NfcAdapter.getDefaultAdapter(getContext());
+    }
+
+    @Override
+    public void load() {
+        super.load();
+        activar();
     }
 
     @PluginMethod
@@ -29,7 +37,7 @@ public class NfcLector extends Plugin implements NfcAdapter.ReaderCallback {
         JSObject r = new JSObject();
         if (a == null) { r.put("estado", "sin"); call.resolve(r); return; }
         if (!a.isEnabled()) { r.put("estado", "apagado"); call.resolve(r); return; }
-        activo = true;
+        escuchando = true;
         activar();
         r.put("estado", "ok");
         call.resolve(r);
@@ -37,8 +45,7 @@ public class NfcLector extends Plugin implements NfcAdapter.ReaderCallback {
 
     @PluginMethod
     public void detener(PluginCall call) {
-        activo = false;
-        desactivar();
+        escuchando = false;   // el modo lector sigue activo para que Android no tome la tarjeta
         call.resolve();
     }
 
@@ -70,7 +77,7 @@ public class NfcLector extends Plugin implements NfcAdapter.ReaderCallback {
     @Override
     protected void handleOnResume() {
         super.handleOnResume();
-        if (activo) activar();
+        activar();
     }
 
     @Override
@@ -81,6 +88,8 @@ public class NfcLector extends Plugin implements NfcAdapter.ReaderCallback {
 
     @Override
     public void onTagDiscovered(Tag tag) {
+        if (!escuchando) return;
+        escuchando = false;
         byte[] id = tag.getId();
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < id.length; i++) {
