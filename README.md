@@ -13,14 +13,14 @@ Seguridad: las claves (acceso de 4 dígitos, PIN de tarjeta de 4 y aprobación d
 ## Instalar la base de datos (una vez, desde un computador)
 
 1. En Google Drive, crea una planilla nueva (por ejemplo "BancoEstafo - datos"). Conviene usar una cuenta personal de Gmail: algunas cuentas de colegio no permiten publicar aplicaciones web para "cualquier usuario".
-2. En la planilla: **Extensiones › Apps Script**. Borra el código que aparece y pega todo el archivo [`apps-script/Codigo.gs`](apps-script/Codigo.gs). Guarda.
+2. En la planilla: **Extensiones › Apps Script**. Borra el código que aparece y pega todo el archivo [`apps-script/Cargador.gs`](apps-script/Cargador.gs). Guarda. El cargador lee el código del banco ([`apps-script/Codigo.gs`](apps-script/Codigo.gs)) desde este repositorio y guarda una copia de respaldo en la pestaña oculta "Servidor"; así, cada cambio en `Codigo.gs` se aplica solo en unos 10 minutos, sin volver a pegar nada.
 3. Arriba, elige la función **configurar** y presiona **Ejecutar**. Acepta los permisos (Google avisará que la app no está verificada: *Configuración avanzada › Ir a…*). Se crean las hojas Usuarios, Movimientos y Codigos.
 4. **Implementar › Nueva implementación**, tipo **Aplicación web**. *Ejecutar como:* Yo. *Quién tiene acceso:* Cualquier usuario. Implementar y copia la **URL de la aplicación web** (termina en `/exec`).
 5. Abre la app, pega la URL en **Conectar** y crea el **administrador**. Luego, en **Profesor**, agrega a los estudiantes y entrega a cada uno su código de activación.
 
 La versión anterior, que guarda todo en un solo teléfono sin internet, quedó en la rama `sin-conexion`.
 
-Si después cambias el script, usa **Implementar › Gestionar implementaciones › Editar › Nueva versión** para que la URL siga siendo la misma.
+Si cambias el cargador, usa **Implementar › Gestionar implementaciones › Editar › Nueva versión** para que la URL siga siendo la misma.
 
 **Apps Android (APK):**
 - Profesor (completa: Mi cuenta, Caja y Profesor): https://github.com/ggeorgetoledo-collab/BancoFalso/releases/download/apk/BancoEstafo.apk
