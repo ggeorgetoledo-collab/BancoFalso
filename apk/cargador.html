@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a5245">
+<title>BancoEstafo</title>
+<style>
+html,body{margin:0;height:100%;background:#0a5245;color:#e6f2ef;font:16px system-ui,sans-serif}
+.c{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.r{width:34px;height:34px;border:4px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:g 1s linear infinite}
+@keyframes g{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="c"><div class="r"></div><div>Abriendo BancoEstafo…</div></div>
+<script>
+/* Cargador: la app se descarga desde GitHub cada vez que se abre, así se actualiza sola.
+   Si no hay internet usa la última versión descargada, y si nunca se descargó, la que viene dentro del APK. */
+(function () {
+  var MODO = "__MODO__";
+  var FUENTE = "https://raw.githubusercontent.com/ggeorgetoledo-collab/BancoFalso/main/index.html";
+  var CLAVE = "bancoestafo.pagina";
+  var MARCA = 'const MODO = "completo";';
+
+  function valida(h) { return typeof h === "string" && h.indexOf(MARCA) >= 0 && h.indexOf("</html>") > 0; }
+  function mostrar(h) {
+    h = h.replace(MARCA, 'const MODO = "' + MODO + '";');
+    document.open(); document.write(h); document.close();
+  }
+  function guardada() { try { var h = localStorage.getItem(CLAVE); return valida(h) ? h : null; } catch (e) { return null; } }
+  function guardar(h) { try { localStorage.setItem(CLAVE, h); } catch (e) {} }
+  function conTiempo(p, ms) { return new Promise(function (ok, no) { var t = setTimeout(function () { no(new Error("tiempo")); }, ms); p.then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); no(e); }); }); }
+
+  var remota = conTiempo(fetch(FUENTE + "?t=" + Date.now(), {cache: "no-store"}).then(function (r) {
+    if (!r.ok) throw new Error("HTTP " + r.status); return r.text();
+  }), 6000).then(function (h) { if (!valida(h)) throw new Error("página no válida"); guardar(h); return h; });
+
+  remota.then(mostrar, function () {
+    var h = guardada();
+    if (h) { mostrar(h); return; }
+    fetch("app.html").then(function (r) { return r.text(); }).then(mostrar);
+  });
+})();
+</script>
+</body>
+</html>

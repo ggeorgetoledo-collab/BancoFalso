@@ -605,7 +605,7 @@ function vConectar(){
 }
 function vActivar(){
   return `<div class="card">${cabecera("BancoEstafo", "Activa tu cuenta")}
-    <p>Escribe el <b>código de activación</b> que te dio tu profesor. La primera vez creas tus claves; si ya activaste tu cuenta en otra app de BancoEstafo, usa el mismo código y tu clave de acceso.</p>
+    <p>Escribe el <b>código de activación</b> que te dio tu profesor. La primera vez creas tus claves; si ya activaste tu cuenta en otra app de BancoEstafo, usa el código que aparece en <b>Seguridad</b> de esa app y tu clave de acceso.</p>
     <label class="l" for="vCod">Código de activación</label><input type="text" id="vCod" maxlength="12" placeholder="Ej.: K7PM2QXA" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:.12em">
     <div class="acts"><button class="btn primary" data-v="activar">Continuar</button></div></div>
     ${L.hayAdmin===false && MODO==="completo" ? `<div class="card"><h2>¿Primera vez del banco?</h2><p>Aún no hay administrador. Si eres el profesor que instaló la base de datos, créalo aquí.</p><div class="acts"><button class="btn" data-v="admin">Crear administrador</button></div></div>` : ""}
@@ -675,7 +675,9 @@ function vTarj(){
     <p class="tnote">La app solo lee el número del chip. Nunca uses el PIN de una tarjeta real.</p>`;
 }
 function vSeg(){
-  return `<div class="card"><h2>Seguridad</h2>
+  const cv = ST.yo && ST.yo.vincular;
+  return `${cv ? `<div class="card"><h2>Usar tu cuenta en otra app</h2><p>Para entrar en ${MODO==="caja" ? "la app <b>BancoEstafo Cuenta</b>" : "la app <b>BancoEstafo Caja</b>"} o en otro teléfono, escribe este código y luego tu clave de acceso:</p><div class="cjcode">${esc(cv)}</div><p class="tnote">El código solo sirve junto con tu clave de acceso.</p></div>` : ""}
+    <div class="card"><h2>Seguridad</h2>
     <div class="acts" style="grid-auto-flow:row;margin-top:4px"><button class="btn" data-v="clave" data-k="pa">Cambiar clave de acceso</button><button class="btn" data-v="clave" data-k="pc">Cambiar clave de aprobación (6 dígitos)</button><button class="btn" data-v="clave" data-k="pt">Cambiar PIN de la tarjeta</button><button class="btn" data-v="home">Volver</button></div></div>
     <div class="card"><h2>Cuida tus claves</h2><ol><li>No se las digas a nadie, ni siquiera a alguien que dice ser del banco.</li><li>No uses tu fecha de nacimiento ni números seguidos o repetidos.</li><li>Usa claves distintas para el acceso, la tarjeta y la aprobación.</li><li>Tres errores seguidos bloquean la cuenta.</li></ol></div>`;
 }

@@ -106,6 +106,14 @@ function clave(v, n, nombre) {
 }
 function perfil(u) { return {id: u.id, nombre: u.nombre, rol: u.rol, curso: u.curso, saldo: u.saldo, tarjeta: !!u.tarjeta}; }
 function nuevoCodigoActivacion(us) { let c; do { c = azar(8, ALFA); } while (us.some(x => x.codigo === c)); return c; }
+/* toda cuenta activa conserva un código de activación: con él (y la clave de acceso) se vincula otra app o teléfono */
+function asegurarCodigos(us) {
+  const faltan = us.filter(x => x.estado === "activo" && !x.codigo);
+  if (!faltan.length) return;
+  const l = LockService.getScriptLock(); l.waitLock(20000);
+  try { const al = usuarios(); faltan.forEach(f => { const t = al.find(x => x.id === f.id); if (t && !t.codigo) { t.codigo = nuevoCodigoActivacion(al); escribir("U", CU, t); } f.codigo = t ? t.codigo : f.codigo; }); }
+  finally { l.releaseLock(); }
+}
 function nuevoCodigo6(cs) { let c; do { c = String(Math.floor(Math.random() * 1e6)).padStart(6, "0"); } while (cs.some(x => x.codigo === c && x.estado === "pendiente")); return c; }
 const vencido = c => Date.now() > new Date(c.creado).getTime() + VENCE[c.tipo] * 60000;
 function mov(tipo, de, a, m, detalle, por) {
@@ -241,7 +249,7 @@ const API = {
   },
 
   yo(q) {
-    const {u} = quien(q);
+    const {u} = quien(q); asegurarCodigos([u]);
     const ms = leer("M", CM).filter(m => String(m.deId) === u.id || String(m.aId) === u.id).slice(-60).reverse().map(m => ({
       t: new Date(m.fecha).getTime(), tipo: m.tipo, m: Number(m.monto), signo: String(m.aId) === u.id ? 1 : m.tipo === "Compra a crédito" ? 0 : -1,
       otro: String(m.aId) === u.id ? m.deNombre : m.aNombre, detalle: m.detalle}));
@@ -249,7 +257,7 @@ const API = {
       .map(c => ({codigo: c.codigo, tipo: c.tipo, m: c.monto, detalle: c.detalle, vence: new Date(c.creado).getTime() + VENCE[c.tipo] * 60000}));
     const cfg = credConfig(), ks = creditos().filter(k => k.usuarioId === u.id && (k.estado === "vigente" || Date.now() - new Date(k.creado).getTime() < 30 * 86400000));
     const usado = ks.filter(k => k.estado === "vigente").reduce((s, k) => s + k.saldoCapital, 0);
-    return {perfil: perfil(u), movs: ms, codigos: cs, credito: {config: cfg, usado, disponible: Math.max(0, cfg.cupo - usado), lista: ks.map(credVista).reverse()}};
+    return {perfil: perfil(u), vincular: u.codigo || "", movs: ms, codigos: cs, credito: {config: cfg, usado, disponible: Math.max(0, cfg.cupo - usado), lista: ks.map(credVista).reverse()}};
   },
   directorio(q) {
     const {us} = quien(q);
@@ -392,6 +400,7 @@ const API = {
   /* ---- profesores ---- */
   profLista(q) {
     const {u, us} = quien(q); if (!esProf(u)) throw err("Solo para profesores.");
+    asegurarCodigos(us);
     const lista = us.filter(x => x.estado === "activo").map(x => ({id: x.id, rol: x.rol, nombre: x.nombre, curso: x.curso, saldo: x.saldo,
       codigo: x.codigo || "", bloqueado: bloq(x), tarjeta: !!x.tarjeta, activada: !!x.pa}))
       .sort((a, b) => (a.curso + a.nombre).localeCompare(b.curso + b.nombre, "es"));

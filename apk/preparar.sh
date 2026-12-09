@@ -13,10 +13,13 @@ case "$V" in
   *) echo "VARIANTE desconocida: $V"; exit 1 ;;
 esac
 
-# La página con el modo de la app
+# La app abre un cargador que descarga la última versión de index.html desde GitHub (se actualiza sola).
+# app.html es la copia de respaldo que viene dentro del APK, por si nunca hubo internet.
 rm -rf www android && mkdir -p www
-sed "s/^const MODO = \"completo\";/const MODO = \"$V\";/" index.html > www/index.html
-grep -q "const MODO = \"$V\";" www/index.html
+sed "s/^const MODO = \"completo\";/const MODO = \"$V\";/" index.html > www/app.html
+grep -q "const MODO = \"$V\";" www/app.html
+sed "s/__MODO__/$V/" apk/cargador.html > www/index.html
+grep -q "var MODO = \"$V\";" www/index.html
 
 # Identidad de la app (cada variante se instala por separado)
 node -e '
