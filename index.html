@@ -8,6 +8,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BancoEstafo">
 <title>BancoEstafo</title>
+<link rel="apple-touch-icon" href="icono.png">
+<link rel="icon" href="icono.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Figtree:wght@400;500;600;700;800&family=Silkscreen:wght@400;700&display=swap">
@@ -481,6 +483,10 @@ const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform==
    En este teléfono solo se guarda la dirección del servidor, qué cuenta está vinculada (con una llave del dispositivo) y preferencias. */
 const API_URL = "https://script.google.com/macros/s/AKfycbylxmRDCGGn8Op63okZqUh5luLAb3GuO2yxDuXgQ0ybynftKGQxww3MZLy3xdthrS5Q/exec";   // dirección de la aplicación web de Apps Script (termina en /exec); si está vacía se pide en la app
 const MODO = "completo";   // "completo" (profesor), "cuenta" (solo Mi cuenta) o "caja" (solo la terminal de pago)
+/* en la versión web se elige con ?modo=cuenta o ?modo=caja (las apps Android ya traen su modo) */
+const MODOA = (()=>{ let m = ""; try{ m = new URLSearchParams(location.search).get("modo") || ""; }catch(e){} return MODO==="completo" && (m==="cuenta" || m==="caja") ? m : MODO; })();
+if(MODOA!=="completo"){ const n = MODOA==="caja" ? "BancoEstafo Caja" : "BancoEstafo Cuenta"; document.title = n; const t = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if(t) t.content = n;
+  if(MODOA==="caja"){ const ic = document.querySelector('link[rel="apple-touch-icon"]'); if(ic) ic.href = "icono-caja.png"; } }
 const clp = n=>(n < 0 ? "−" : "") + "$" + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const cjInt = s=>{ const v = parseInt(String(s==null?"":s).replace(/[^\d]/g, ""), 10); return isFinite(v) ? v : 0; };
 const cjFijo = s=>!!s && !(s.split(":").length===4 && s.indexOf("08")===0);
@@ -608,7 +614,7 @@ function vActivar(){
     <p>Escribe el <b>código de activación</b> que te dio tu profesor. La primera vez creas tus claves; si ya activaste tu cuenta en otra app de BancoEstafo, usa el código que aparece en <b>Seguridad</b> de esa app y tu clave de acceso.</p>
     <label class="l" for="vCod">Código de activación</label><input type="text" id="vCod" maxlength="12" placeholder="Ej.: K7PM2QXA" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:.12em">
     <div class="acts"><button class="btn primary" data-v="activar">Continuar</button></div></div>
-    ${L.hayAdmin===false && MODO==="completo" ? `<div class="card"><h2>¿Primera vez del banco?</h2><p>Aún no hay administrador. Si eres el profesor que instaló la base de datos, créalo aquí.</p><div class="acts"><button class="btn" data-v="admin">Crear administrador</button></div></div>` : ""}
+    ${L.hayAdmin===false && MODOA==="completo" ? `<div class="card"><h2>¿Primera vez del banco?</h2><p>Aún no hay administrador. Si eres el profesor que instaló la base de datos, créalo aquí.</p><div class="acts"><button class="btn" data-v="admin">Crear administrador</button></div></div>` : ""}
     ${API_URL ? "" : `<p class="tnote">Servidor: ${esc(urlApi())} · <button class="btn" data-v="otroUrl" style="min-height:34px;font-size:13px;padding:0 10px">Cambiar</button></p>`}`;
 }
 function vEntrar(){
@@ -641,7 +647,7 @@ function vCobrar(){
     <label class="l" for="bkM">Monto</label><input type="text" inputmode="numeric" id="bkM" value="${esc(ST.m)}" placeholder="Ej.: 800" autocomplete="off">
     <label class="l" for="bkG">Detalle (opcional)</label><input type="text" id="bkG" maxlength="40" value="${esc(ST.g)}" placeholder="Ej.: 2 queques" autocomplete="off">
     <div class="acts"><button class="btn" data-v="home">Volver</button><button class="btn primary" data-v="cobroOk">Crear código</button></div></div>
-    <p class="tnote">También puedes cobrar con tarjeta en ${MODO==="completo" ? "la pestaña <b>Caja</b>" : "la app <b>BancoEstafo Caja</b>"}.</p>`;
+    <p class="tnote">También puedes cobrar con tarjeta en ${MODOA==="completo" ? "la pestaña <b>Caja</b>" : "la app <b>BancoEstafo Caja</b>"}.</p>`;
 }
 function vPagar(){
   const p = ST.pago;
@@ -676,7 +682,7 @@ function vTarj(){
 }
 function vSeg(){
   const cv = ST.yo && ST.yo.vincular;
-  return `${cv ? `<div class="card"><h2>Usar tu cuenta en otra app</h2><p>Para entrar en ${MODO==="caja" ? "la app <b>BancoEstafo Cuenta</b>" : "la app <b>BancoEstafo Caja</b>"} o en otro teléfono, escribe este código y luego tu clave de acceso:</p><div class="cjcode">${esc(cv)}</div><p class="tnote">El código solo sirve junto con tu clave de acceso.</p></div>` : ""}
+  return `${cv ? `<div class="card"><h2>Usar tu cuenta en otra app</h2><p>Para entrar en ${MODOA==="caja" ? "la app <b>BancoEstafo Cuenta</b>" : "la app <b>BancoEstafo Caja</b>"} o en otro teléfono, escribe este código y luego tu clave de acceso:</p><div class="cjcode">${esc(cv)}</div><p class="tnote">El código solo sirve junto con tu clave de acceso.</p></div>` : ""}
     <div class="card"><h2>Seguridad</h2>
     <div class="acts" style="grid-auto-flow:row;margin-top:4px"><button class="btn" data-v="clave" data-k="pa">Cambiar clave de acceso</button><button class="btn" data-v="clave" data-k="pc">Cambiar clave de aprobación (6 dígitos)</button><button class="btn" data-v="clave" data-k="pt">Cambiar PIN de la tarjeta</button><button class="btn" data-v="home">Volver</button></div></div>
     <div class="card"><h2>Cuida tus claves</h2><ol><li>No se las digas a nadie, ni siquiera a alguien que dice ser del banco.</li><li>No uses tu fecha de nacimiento ni números seguidos o repetidos.</li><li>Usa claves distintas para el acceso, la tarjeta y la aprobación.</li><li>Tres errores seguidos bloquean la cuenta.</li></ol></div>`;
@@ -759,7 +765,7 @@ function posVch(){ const v = T.vch; if(!v) return "";
 function posRender(){
   const keys = ["1","2","3","4","5","6","7","8","9","*","0","#"], F = $("#posFS");
   $("#cjBody").innerHTML = `<div class="card cjc"><h2>Caja en pantalla completa</h2><p>Para volver, toca <b>Salir</b> arriba a la derecha.</p><div class="acts"><button class="btn primary" data-a="posAbrir">Abrir caja</button></div></div>`;
-  F.innerHTML = `<div class="posfs-top"><span>BANCOESTAFO · DINERO FICTICIO</span><button data-a="posSalir">${MODO==="caja" ? "Cerrar sesión" : "Salir"}</button></div>
+  F.innerHTML = `<div class="posfs-top"><span>BANCOESTAFO · DINERO FICTICIO</span><button data-a="posSalir">${MODOA==="caja" ? "Cerrar sesión" : "Salir"}</button></div>
     <div class="pos"><div class="pos-slot"></div>
     ${T.vch && !T.vchX ? `<div class="pos-paper">${posVch()}<button data-a="posVchX">Retirar comprobante</button></div>` : ""}
     <div class="pos-scr"><div class="pos-bar"><span>${dmy(Date.now()).slice(0, 5)} ${hhmm(Date.now())}</span><span>BANCOESTAFO</span><span>▂▄▆ ▮▮▮▯</span></div><div class="pos-body">${posScr()}</div></div>
@@ -1188,9 +1194,9 @@ function render(){
   const tabs = $("#cjTab");
   if(!SES){ CJN.stop(); $("#posFS").hidden = true; tabs.hidden = true;
     $("#cjBody").innerHTML = !urlApi() ? vConectar() : !L.uid ? vActivar() : vEntrar(); return; }
-  if(MODO==="caja") ST.tab = "pos"; else if(MODO==="cuenta" && ST.tab!=="app") ST.tab = "app";
-  tabs.hidden = MODO!=="completo";
-  tabs.innerHTML = MODO==="completo" ? `<button data-c="app">Mi cuenta</button><button data-c="pos">Caja</button>${esProfe() ? `<button data-c="prof">Profesor</button>` : ""}` : "";
+  if(MODOA==="caja") ST.tab = "pos"; else if(MODOA==="cuenta" && ST.tab!=="app") ST.tab = "app";
+  tabs.hidden = MODOA!=="completo";
+  tabs.innerHTML = MODOA==="completo" ? `<button data-c="app">Mi cuenta</button><button data-c="pos">Caja</button>${esProfe() ? `<button data-c="prof">Profesor</button>` : ""}` : "";
   $$("#cjTab button").forEach(b=>b.classList.toggle("on", b.dataset.c===ST.tab));
   if(ST.tab==="pos"){ posRender(); return; }
   $("#posFS").hidden = true;
@@ -1406,7 +1412,7 @@ async function clicV(b){
 function clicA(b){
   const a = b.dataset.a;
   if(a==="posAbrir") posRender();
-  else if(a==="posSalir" && MODO==="caja"){ CJN.stop(); T.st = "menu"; T.vch = null; $("#posFS").hidden = true; SES = SESP = null; ST.yo = null; render(); }
+  else if(a==="posSalir" && MODOA==="caja"){ CJN.stop(); T.st = "menu"; T.vch = null; $("#posFS").hidden = true; SES = SESP = null; ST.yo = null; render(); }
   else if(a==="posSalir"){ CJN.stop(); if(T.st==="tarjeta" || T.st==="elige" || (T.st.indexOf("act")===0 && T.st!=="actfin")) T.st = "menu"; $("#posFS").hidden = true; ST.tab = "app"; ST.v = "home"; render(); refrescarYo(); }
   else if(a==="posVchX"){ T.vchX = true; posRender(); }
   else if(a==="posBuscar") posBuscar();
@@ -1427,7 +1433,7 @@ document.addEventListener("visibilitychange", ()=>{
   if(document.visibilityState==="hidden"){ ST.oculto = Date.now(); CJN.stop(); }
   else if(SES && ST.oculto && Date.now() - ST.oculto > 300000){ SES = SESP = null; ST.yo = null; pararPoll(); closeSheet(); render(); toast("Por seguridad, vuelve a entrar con tu clave"); }
 });
-{ const s = $(".brand small"); if(s && MODO!=="completo") s.textContent = MODO==="caja" ? "Caja · terminal de pago · dinero ficticio" : "Mi cuenta · dinero ficticio"; }
+{ const s = $(".brand small"); if(s && MODOA!=="completo") s.textContent = MODOA==="caja" ? "Caja · terminal de pago · dinero ficticio" : "Mi cuenta · dinero ficticio"; }
 if(urlApi() && !L.uid) api("estado").then(j=>{ L.hayAdmin = j.hayAdmin; guardarL(); render(); }).catch(()=>{});
 render();
 
